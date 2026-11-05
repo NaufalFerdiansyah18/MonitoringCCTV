@@ -21,7 +21,7 @@
         <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
             <div style="flex: 1; min-width: 220px; position: relative;">
                 <input type="text" name="search" value="{{ request('search') }}"
-                       placeholder="Cari berdasarkan nama atau email user..."
+                       placeholder="Cari berdasarkan nama, username, atau email user..."
                        style="padding-left: 36px;">
                 <svg style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: #94a3b8; pointer-events: none;"
                      viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -87,6 +87,9 @@
                                     </div>
                                     <div>
                                         <strong style="color:var(--text-heading); font-weight:600; display: block;">{{ $user->name }}</strong>
+                                        @if ($user->username)
+                                            <span style="font-size: 11.5px; color: #64748b; font-family: var(--font-mono, monospace);">@ {{ $user->username }}</span>
+                                        @endif
                                         @if ($user->is(auth()->user()))
                                             <span style="font-size: 11px; color: #10b981; font-weight: 600;">(Akun Anda saat ini)</span>
                                         @endif

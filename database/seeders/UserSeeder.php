@@ -35,9 +35,10 @@ class UserSeeder extends Seeder
 
         // 1. Superadmin (Akses Penuh ke Semua Unit dan Semua Menu Master Data)
         User::updateOrCreate(
-            ['email' => 'superadmin@cctv.local'],
+            ['email' => 'superadmin@gmail.com'],
             [
-                'name' => 'IT Superadmin',
+                'name' => 'Superadmin',
+                'username' => 'superadmin',
                 'password' => $password,
                 'role' => User::ROLE_SUPERADMIN,
                 'technical_group_id' => null,
@@ -49,6 +50,7 @@ class UserSeeder extends Seeder
             ['email' => 'pks@cctv.local'],
             [
                 'name' => 'Unit PKS',
+                'username' => 'pks',
                 'password' => $password,
                 'role' => User::ROLE_TEKNIS,
                 'technical_group_id' => $grupPks->id,
@@ -60,6 +62,7 @@ class UserSeeder extends Seeder
             ['email' => 'biogas@cctv.local'],
             [
                 'name' => 'Unit Biogas',
+                'username' => 'biogas',
                 'password' => $password,
                 'role' => User::ROLE_TEKNIS,
                 'technical_group_id' => $grupBiogas->id,
@@ -71,6 +74,7 @@ class UserSeeder extends Seeder
             ['email' => 'kebun@cctv.local'],
             [
                 'name' => 'Unit Kebun',
+                'username' => 'kebun',
                 'password' => $password,
                 'role' => User::ROLE_TEKNIS,
                 'technical_group_id' => $grupKebun->id,

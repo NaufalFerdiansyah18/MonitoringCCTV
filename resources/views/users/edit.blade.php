@@ -15,7 +15,7 @@
 
     @if ($user->is(auth()->user()))
         <div class="info-banner" style="max-width: 720px; margin-bottom: 18px; border-left: 4px solid #f59e0b; background: #fffbeb;">
-            <strong>⚠️ Perhatian Akun Sendiri:</strong> Anda sedang mengubah akun yang sedang aktif digunakan. Pengubahan peran (role) dan grup teknis dinonaktifkan demi keamanan sesi Anda.
+            <strong>Perhatian:</strong> Anda sedang mengubah akun yang sedang aktif digunakan. Pengubahan peran (role) dan grup teknis dinonaktifkan demi keamanan sesi Anda.
         </div>
     @endif
 
@@ -27,11 +27,19 @@
             <span class="step-num">1</span> Informasi Akun Pengguna
         </div>
 
-        <div class="form-group">
-            <label for="name">Nama Lengkap <span class="required-mark">*</span></label>
-            <input type="text" id="name" name="name" value="{{ old('name', $user->name) }}" required>
-            <div class="form-hint">Nama personel atau nama posisi yang bertugas memantau kamera.</div>
-            @error('name') <div class="error-text">{{ $message }}</div> @enderror
+        <div class="form-row">
+            <div class="form-group">
+                <label for="name">Nama Lengkap <span class="required-mark">*</span></label>
+                <input type="text" id="name" name="name" value="{{ old('name', $user->name) }}" required>
+                <div class="form-hint">Nama personel atau nama posisi yang bertugas memantau kamera.</div>
+                @error('name') <div class="error-text">{{ $message }}</div> @enderror
+            </div>
+            <div class="form-group">
+                <label for="username">Username <span style="font-weight:400; color:#64748b;">(opsional)</span></label>
+                <input type="text" id="username" name="username" value="{{ old('username', $user->username) }}" placeholder="Contoh: pks_mandau" autocomplete="off">
+                <div class="form-hint">Username alternatif login selain email.</div>
+                @error('username') <div class="error-text">{{ $message }}</div> @enderror
+            </div>
         </div>
 
         <div class="form-row">
@@ -68,6 +76,9 @@
                     <option value="teknis" @selected(old('role', $user->role) === 'teknis')>Teknis (Petugas Unit / Kios)</option>
                     <option value="superadmin" @selected(old('role', $user->role) === 'superadmin')>Superadmin (Akses Penuh)</option>
                 </select>
+                @if ($user->is(auth()->user()))
+                    <input type="hidden" name="role" value="superadmin">
+                @endif
                 <div class="form-hint">Tingkat wewenang user dalam sistem.</div>
                 @error('role') <div class="error-text">{{ $message }}</div> @enderror
             </div>
@@ -87,7 +98,7 @@
         </div>
 
         <div id="role-info-banner" class="info-banner" style="margin-top: 10px;">
-            <strong>ℹ️ Catatan Peran:</strong> <span id="role-info-text">Akun Teknis dapat memantau liveview kamera unit yang terdaftar pada grup teknis yang dipilih.</span>
+            <strong>Catatan Peran:</strong> <span id="role-info-text">Akun Teknis dapat memantau liveview kamera unit yang terdaftar pada grup teknis yang dipilih.</span>
         </div>
 
         <div class="actions" style="margin-top: 24px;">
@@ -117,7 +128,7 @@
                 groupSelect.disabled = true;
                 groupSelect.style.opacity = '0.6';
                 groupHint.textContent = 'Tidak diperlukan (Superadmin otomatis dapat mengakses seluruh unit).';
-                infoText.textContent = 'Superadmin memiliki akses penuh ke manajemen Unit, DVR, Kamera, Alarm, User, dan Test RTSP.';
+                infoText.textContent = 'Superadmin memiliki akses penuh ke manajemen Unit, DVR, Kamera, User, dan Test RTSP.';
             } else {
                 groupSelect.disabled = false;
                 groupSelect.style.opacity = '1';

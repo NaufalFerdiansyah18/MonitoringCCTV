@@ -20,7 +20,8 @@ class UserController extends Controller
             $search = trim($request->string('search'));
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%");
+                  ->orWhere('email', 'like', "%{$search}%")
+                  ->orWhere('username', 'like', "%{$search}%");
             });
         }
 
@@ -42,11 +43,14 @@ class UserController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
+            'username' => ['nullable', 'string', 'max:255', Rule::unique('users', 'username')],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')],
             'password' => ['required', 'string', 'min:6'],
             'role' => ['required', Rule::in([User::ROLE_SUPERADMIN, User::ROLE_TEKNIS])],
             'technical_group_id' => ['nullable', 'exists:technical_groups,id', 'required_if:role,teknis'],
         ]);
+
+        $data['username'] = filled($data['username'] ?? null) ? trim($data['username']) : null;
 
         if ($data['role'] === User::ROLE_SUPERADMIN) {
             $data['technical_group_id'] = null;
@@ -68,13 +72,23 @@ class UserController extends Controller
 
     public function update(Request $request, User $user): RedirectResponse
     {
+        if ($user->is(Auth::user())) {
+            $request->merge([
+                'role' => User::ROLE_SUPERADMIN,
+                'technical_group_id' => null,
+            ]);
+        }
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
+            'username' => ['nullable', 'string', 'max:255', Rule::unique('users', 'username')->ignore($user->id)],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'password' => ['nullable', 'string', 'min:6'],
             'role' => ['required', Rule::in([User::ROLE_SUPERADMIN, User::ROLE_TEKNIS])],
-            'technical_group_id' => ['nullable', 'exists:technical_groups,id'],
+            'technical_group_id' => ['nullable', 'exists:technical_groups,id', 'required_if:role,teknis'],
         ]);
+
+        $data['username'] = filled($data['username'] ?? null) ? trim($data['username']) : null;
 
         if ($user->is(Auth::user())) {
             $data['role'] = User::ROLE_SUPERADMIN;
@@ -87,6 +101,7 @@ class UserController extends Controller
 
         $user->fill([
             'name' => $data['name'],
+            'username' => $data['username'],
             'email' => $data['email'],
             'role' => $data['role'],
             'technical_group_id' => $data['technical_group_id'],

@@ -9,4 +9,3 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('cctv:monitor')->everyMinute();
-Schedule::command('cctv:recorder')->everyMinute();

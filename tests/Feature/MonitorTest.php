@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Alarm;
 use App\Models\Camera;
 use App\Models\Dvr;
 use App\Models\Unit;
@@ -30,7 +29,7 @@ class MonitorTest extends TestCase
         ]);
     }
 
-    public function test_offline_camera_is_marked_and_alarm_created_once(): void
+    public function test_offline_camera_is_marked_offline(): void
     {
         $unit = Unit::factory()->create();
         $camera = $this->cameraOn($unit);
@@ -42,14 +41,9 @@ class MonitorTest extends TestCase
         $camera->refresh();
         $this->assertFalse($camera->is_online);
         $this->assertNotNull($camera->last_checked_at);
-        $this->assertDatabaseHas('alarms', ['camera_id' => $camera->id, 'type' => 'offline']);
-
-        $this->artisan('cctv:monitor')->assertExitCode(0);
-
-        $this->assertSame(1, Alarm::where('camera_id', $camera->id)->where('type', 'offline')->count());
     }
 
-    public function test_online_camera_closes_open_offline_alarm(): void
+    public function test_online_camera_is_marked_online(): void
     {
         $unit = Unit::factory()->create();
         $camera = $this->cameraOn($unit);
@@ -62,9 +56,6 @@ class MonitorTest extends TestCase
 
         $camera->refresh();
         $this->assertTrue($camera->is_online);
-
-        $alarm = Alarm::where('camera_id', $camera->id)->where('type', 'offline')->latest('id')->first();
-        $this->assertNotNull($alarm->ended_at);
     }
 
     public function test_monitor_records_online_state_and_latency(): void
@@ -78,7 +69,6 @@ class MonitorTest extends TestCase
         $camera->refresh();
         $this->assertTrue($camera->is_online);
         $this->assertIsInt($camera->latency_ms);
-        $this->assertCount(0, Alarm::where('camera_id', $camera->id)->where('type', 'offline')->get());
     }
 
     public function test_command_succeeds_when_no_cameras(): void

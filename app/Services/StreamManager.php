@@ -48,12 +48,11 @@ class StreamManager
             ];
         }
 
-        if ($this->runningCount() >= $this->maxConcurrentStreams()) {
-            $limit = $this->maxConcurrentStreams();
-
+        $limit = $this->maxConcurrentStreams();
+        if ($limit > 0 && $this->runningCount() >= $limit) {
             return [
                 'ok' => false,
-                'error' => 'Batas stream bersamaan tercapai ('.$limit.'). Hentikan sebagian stream dulu.',
+                'error' => 'Batas stream bersamaan tercapai ('.$limit.'). Hentikan sebagian stream dulu, atau atur MAX_CONCURRENT_STREAMS=0 di .env untuk mode tanpa batas (fleksibel).',
             ];
         }
 
@@ -70,16 +69,6 @@ class StreamManager
 
         if ($this->isRunning($streamKey)) {
             $this->stop($streamKey);
-        }
-
-        // Hentikan proses test stream cctv-test jika masih jalan agar tidak memblokir channel DVR.
-        $testPidFile = storage_path('app'.DIRECTORY_SEPARATOR.'cctv.pid');
-        if (is_file($testPidFile)) {
-            $testPid = (int) trim((string) @file_get_contents($testPidFile));
-            if ($testPid > 0) {
-                $this->killProcess($testPid);
-            }
-            @unlink($testPidFile);
         }
 
         $ffmpeg = $this->resolveFfmpegPath();
@@ -156,6 +145,7 @@ class StreamManager
         }
 
         $running = $this->isRunning($streamKey);
+
         $playlist = $this->hlsDir($streamKey).DIRECTORY_SEPARATOR.'index.m3u8';
         $playlistFresh = is_file($playlist) && (time() - (int) filemtime($playlist)) < 10;
 
@@ -180,12 +170,40 @@ class StreamManager
         }
 
         $pid = $this->readPid($streamKey);
-        if ($pid > 0) {
+        if ($pid > 0 && $this->isProcessAlive($pid)) {
             $this->killProcess($pid);
         }
 
         @unlink($this->pidFile($streamKey));
         $this->clearHlsFiles($streamKey);
+    }
+
+    /**
+     * Hentikan seluruh proses streaming yang sedang aktif dan bersihkan file terkait.
+     */
+    public function stopAll(): void
+    {
+        foreach (glob($this->pidsDir().DIRECTORY_SEPARATOR.'*.pid') ?: [] as $file) {
+            $streamKey = basename($file, '.pid');
+            $this->stop($streamKey);
+        }
+    }
+
+    /**
+     * Hentikan seluruh stream KECUALI daftar streamKey yang diizinkan (misal kamera unit saat ini).
+     *
+     * @param array<string> $allowedStreamKeys
+     */
+    public function stopExcept(array $allowedStreamKeys): void
+    {
+        $allowed = array_flip($allowedStreamKeys);
+
+        foreach (glob($this->pidsDir().DIRECTORY_SEPARATOR.'*.pid') ?: [] as $file) {
+            $streamKey = basename($file, '.pid');
+            if (! isset($allowed[$streamKey])) {
+                $this->stop($streamKey);
+            }
+        }
     }
 
     /**
@@ -235,7 +253,7 @@ class StreamManager
 
     private function maxConcurrentStreams(): int
     {
-        return (int) config('cctv.max_concurrent_streams', 8);
+        return (int) config('cctv.max_concurrent_streams', 16);
     }
 
     private function isRunning(string $streamKey): bool
@@ -273,7 +291,7 @@ class StreamManager
     private function killProcess(int $pid): void
     {
         if (PHP_OS_FAMILY === 'Windows') {
-            exec($this->windowsTool('taskkill').' /PID '.$pid.' /T /F', $output);
+            exec($this->windowsTool('taskkill').' /PID '.$pid.' /T /F >NUL 2>&1');
         } else {
             exec('kill -9 '.$pid.' 2>/dev/null', $output, $code);
         }

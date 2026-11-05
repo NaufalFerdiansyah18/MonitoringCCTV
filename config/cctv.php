@@ -43,12 +43,12 @@ return [
     | Batas Streaming Bersamaan
     |--------------------------------------------------------------------------
     |
-    | Jumlah maksimum stream yang boleh berjalan sekaligus
-    | (1 proses FFmpeg per kamera).
+    | Jumlah maksimum stream yang boleh berjalan sekaligus (1 proses FFmpeg per kamera).
+    | Atur angka lebih besar (contoh: 32, 64) atau isi 0 untuk UNLIMITED (tanpa batas / fleksibel).
     |
     */
 
-    'max_concurrent_streams' => (int) env('MAX_CONCURRENT_STREAMS', 8),
+    'max_concurrent_streams' => (int) env('MAX_CONCURRENT_STREAMS', 32),
 
     /*
     |--------------------------------------------------------------------------

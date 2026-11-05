@@ -43,25 +43,18 @@
 
             @php
                 $existing = $group->unitCategoryRows->pluck('kategori')->all();
-                $icons = [
-                    'kebun' => '🌿',
-                    'pks' => '🏭',
-                    'biogas' => '⚡',
-                ];
             @endphp
 
             <div class="checkbox-cards-grid">
                 @foreach ($kategoris as $kategori)
                     @php
                         $isChecked = in_array($kategori, old('kategoris', $existing));
-                        $icon = $icons[strtolower($kategori)] ?? '📹';
                         $label = $kategori === 'pks' ? 'PKS (Pabrik)' : ($kategori === 'biogas' ? 'Pembangkit Biogas' : ucfirst($kategori));
                     @endphp
                     <label class="checkbox-card {{ $isChecked ? 'is-checked' : '' }}" style="cursor: pointer;">
                         <input type="checkbox" name="kategoris[]" value="{{ $kategori }}"
                                @checked($isChecked)
                                onchange="this.closest('.checkbox-card').classList.toggle('is-checked', this.checked)">
-                        <span style="font-size: 18px;">{{ $icon }}</span>
                         <div>
                             <div style="font-weight: 600; font-size: 13px;">{{ $label }}</div>
                             <div style="font-size: 11px; color: #64748b;">Unit {{ strtoupper($kategori) }}</div>

@@ -49,6 +49,13 @@ class LiveviewController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    public function stopAll(): JsonResponse
+    {
+        $this->streams->stopAll();
+
+        return response()->json(['ok' => true]);
+    }
+
     public function status(Request $request): JsonResponse
     {
         $validated = $request->validate([

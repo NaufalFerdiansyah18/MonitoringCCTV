@@ -3,30 +3,92 @@
 @section('title', 'Liveview — CCTV Monitoring')
 
 @section('content')
-    <div class="page-head" style="margin-bottom: 16px;">
-        <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-            <h1 style="margin:0; font-size:22px; font-weight:700;">
-                @if ($selectedDvr)
-                    Liveview — DVR {{ $selectedDvr->nama }}
-                @elseif ($selectedUnit)
-                    Liveview CCTV — {{ $selectedUnit->nama }}
+    {{-- Clean Structured Dashboard Header --}}
+    <div class="dash-header">
+        <div class="dash-header-main">
+            <div class="dash-header-title-row">
+                <h1 class="dash-title">
+                    @if ($selectedDvr)
+                        Liveview &mdash; DVR {{ $selectedDvr->nama }}
+                    @elseif ($selectedUnit)
+                        Liveview &mdash; {{ $selectedUnit->nama }}
+                    @else
+                        Monitoring CCTV
+                    @endif
+                </h1>
+
+                @if ($selectedUnit === null)
+                    <span class="user-scope-pill">
+                        @if (auth()->user()->isSuperadmin())
+                            <svg class="scope-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                            </svg>
+                            Superadmin &bull; Seluruh Unit
+                        @else
+                            <svg class="scope-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+                            </svg>
+                            Bagian {{ auth()->user()->technicalGroup?->nama ? ucfirst(auth()->user()->technicalGroup->nama) : 'Teknis' }} &bull; PTPN IV Regional III
+                        @endif
+                    </span>
                 @else
-                    Liveview CCTV
+                    <span class="badge badge-kategori badge-{{ strtolower($selectedUnit->kategori) }}">
+                        Unit {{ ucfirst($selectedUnit->kategori) }}
+                    </span>
                 @endif
-            </h1>
+            </div>
+
+            <p class="dash-subtitle">
+                @if ($selectedDvr)
+                    Menampilkan siaran DVR <strong>{{ $selectedDvr->nama }}</strong> pada Unit <strong>{{ $selectedUnit->nama }}</strong> ({{ $selectedUnit->kode }}).
+                @elseif ($selectedUnit)
+                    Menampilkan siaran kamera pada Unit <strong>{{ $selectedUnit->nama }}</strong> &bull; {{ $selectedUnit->dvrs->count() }} DVR &bull; {{ $selectedUnit->dvrs->sum(fn ($d) => $d->cameras->count()) }} Kamera terpasang.
+                @else
+                    @if (auth()->user()->isSuperadmin())
+                        Pilih unit operasional (Kebun, PKS, atau Biogas) untuk memulai monitoring CCTV.
+                    @else
+                        Pilih unit operasional {{ auth()->user()->technicalGroup?->nama ? ucfirst(auth()->user()->technicalGroup->nama) : 'Teknis' }} untuk memulai monitoring CCTV.
+                    @endif
+                @endif
+            </p>
+        </div>
+
+        <div class="dash-header-actions">
             @if ($selectedDvr)
-                <span class="badge" style="background:#ede9fe; color:#6d28d9; font-size:12px; padding:4px 10px;">DVR Khusus</span>
-                <span class="badge badge-kategori" style="font-size:12px; padding:4px 10px;">{{ ucfirst($selectedUnit->kategori) }}</span>
-                <a href="{{ route('dashboard', ['unit' => $selectedUnit->id]) }}" class="btn btn-secondary btn-xs" style="margin-left:auto;">
-                    ← Tampilkan Semua DVR di Unit
+                <a href="{{ route('dashboard', ['unit' => $selectedUnit->id]) }}" class="btn btn-secondary btn-sm">
+                    Semua DVR di Unit
+                </a>
+                <a href="{{ route('dashboard') }}" class="btn btn-secondary btn-sm">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline>
+                    </svg>
+                    &larr; Ganti Unit
                 </a>
             @elseif ($selectedUnit)
-                <span class="badge badge-kategori" style="font-size:12px; padding:4px 10px;">{{ ucfirst($selectedUnit->kategori) }}</span>
-                @if ($units->count() > 1)
-                    <a href="{{ route('dashboard', ['select_unit' => 1]) }}" class="btn btn-secondary btn-xs" style="margin-left:auto; display:inline-flex; align-items:center; gap:4px;" title="Lihat semua unit dalam bentuk kartu">
-                        ⊞ Pilih Unit Lain
-                    </a>
-                @endif
+                <a href="{{ route('dashboard') }}" class="btn btn-secondary btn-sm">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline>
+                    </svg>
+                    &larr; Ganti Unit
+                </a>
+            @else
+                {{-- Quick Overview Stats Bar --}}
+                <div class="dash-summary-bar">
+                    <div class="summary-chip" title="Total Unit yang dapat Anda akses">
+                        <span class="chip-num">{{ $units->count() }}</span>
+                        <span class="chip-label">Unit</span>
+                    </div>
+                    <div class="summary-sep"></div>
+                    <div class="summary-chip" title="Total DVR aktif">
+                        <span class="chip-num">{{ $units->sum(fn ($u) => $u->dvrs->count()) }}</span>
+                        <span class="chip-label">DVR</span>
+                    </div>
+                    <div class="summary-sep"></div>
+                    <div class="summary-chip" title="Total Kamera CCTV terpasang">
+                        <span class="chip-num">{{ $units->sum(fn ($u) => $u->dvrs->sum(fn ($d) => $d->cameras->count())) }}</span>
+                        <span class="chip-label">Kamera</span>
+                    </div>
+                </div>
             @endif
         </div>
     </div>
@@ -36,43 +98,90 @@
     @endif
 
     @if ($selectedUnit === null)
-        <form class="card" method="GET" action="{{ route('dashboard') }}">
-            <div class="form-group" style="margin-bottom:0;">
-                <label for="unit">Pilih Unit</label>
-                <div class="form-row">
-                    <select id="unit" name="unit" style="max-width:360px;">
-                        <option value="">— Pilih Unit —</option>
-                        @foreach ($units as $unit)
-                            <option value="{{ $unit->id }}">
-                                {{ $unit->kode }} — {{ $unit->nama }} ({{ ucfirst($unit->kategori) }})
-                            </option>
-                        @endforeach
-                    </select>
-                    <button class="btn btn-secondary" type="submit">Tampilkan</button>
+        @php
+            $unitCategories = $units->pluck('kategori')->unique()->values();
+        @endphp
+
+        {{-- Clean Enterprise Filter Toolbar --}}
+        <div class="unit-filter-toolbar">
+            <div class="unit-filter-left">
+                <div class="unit-search-box">
+                    <svg class="unit-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input type="text" id="unit-search" placeholder="Cari nama atau kode unit..." onkeyup="filterUnitCards()">
                 </div>
+
+                @if ($unitCategories->count() > 1)
+                    <div class="unit-cat-filter" id="category-filter-tabs">
+                        <button type="button" class="unit-cat-pill active" onclick="filterByCategory('all', this)">Semua ({{ $units->count() }})</button>
+                        @foreach ($unitCategories as $cat)
+                            @php $catCount = $units->where('kategori', $cat)->count(); @endphp
+                            <button type="button" class="unit-cat-pill" onclick="filterByCategory('{{ $cat }}', this)">
+                                {{ ucfirst($cat) }} ({{ $catCount }})
+                            </button>
+                        @endforeach
+                    </div>
+                @else
+                    <div class="unit-single-cat-badge">
+                        <span class="badge badge-kategori badge-{{ strtolower($unitCategories->first() ?? 'teknis') }}">
+                            Kategori: {{ ucfirst($unitCategories->first() ?? 'Teknis') }}
+                        </span>
+                    </div>
+                @endif
             </div>
-        </form>
+
+            <div class="unit-filter-right">
+                <span class="unit-total-label">Menampilkan <strong id="visible-unit-count">{{ $units->count() }}</strong> unit</span>
+            </div>
+        </div>
 
         @if ($units->isEmpty())
-            <div class="card empty">Anda belum memiliki akses ke unit mana pun.</div>
+            <div class="card empty">Anda belum memiliki akses ke unit operasional mana pun.</div>
         @else
-            <p style="color:#6b7280; margin:18px 0 12px; font-size:14px;">
-                Pilih unit untuk mulai menonton siaran CCTV:
-            </p>
-            <div class="grid-units">
+            <div class="unit-grid" id="unit-cards-container">
                 @foreach ($units as $unit)
-                    <a class="unit-card" style="text-decoration:none; color:inherit;"
+                    @php
+                        $camCount = $unit->dvrs->sum(fn ($dvr) => $dvr->cameras->count());
+                        $dvrCount = $unit->dvrs->count();
+                        $kat = strtolower($unit->kategori);
+                    @endphp
+                    <a class="unit-card-link unit-card-item"
+                       data-name="{{ strtolower($unit->nama) }}"
+                       data-code="{{ strtolower($unit->kode) }}"
+                       data-kategori="{{ $kat }}"
                        href="{{ route('dashboard', ['unit' => $unit->id]) }}">
-                        <h3>{{ $unit->nama }}</h3>
-                        <p>{{ $unit->kode }}</p>
-                        <div>
-                            <span class="badge badge-kategori">{{ ucfirst($unit->kategori) }}</span>
+                        <div class="unit-card-header">
+                            <span class="unit-code-badge">{{ $unit->kode }}</span>
+                            <span class="badge badge-kategori badge-{{ $kat }}">{{ ucfirst($unit->kategori) }}</span>
                         </div>
-                        <p style="margin-top:12px; color:#2563eb; font-size:12px;">
-                            {{ $unit->dvrs->sum(fn ($dvr) => $dvr->cameras->count()) }} kamera →
-                        </p>
+                        <div class="unit-card-name">{{ $unit->nama }}</div>
+                        <div class="unit-card-meta">
+                            <span class="meta-item">
+                                <svg class="meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <rect x="2" y="7" width="20" height="10" rx="2"/><path d="M8 7v10M16 7v10"/>
+                                </svg>
+                                {{ $dvrCount }} DVR
+                            </span>
+                            <span class="meta-sep">&bull;</span>
+                            <span class="meta-item">
+                                <svg class="meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                                </svg>
+                                {{ $camCount }} Kamera
+                            </span>
+                        </div>
+                        <div class="unit-card-footer">
+                            <span>Buka Siaran Kamera</span>
+                            <svg class="arrow-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 5"></polyline>
+                            </svg>
+                        </div>
                     </a>
                 @endforeach
+            </div>
+            <div id="no-units-match" class="card empty" style="display:none; margin-top:12px;">
+                Tidak ada unit yang sesuai dengan pencarian Anda.
             </div>
         @endif
     @else
@@ -80,9 +189,9 @@
         <div class="card lv-toolbar-card">
             <div class="lv-toolbar-row">
                 <div class="lv-toolbar-left">
-                    <form method="GET" action="{{ route('dashboard') }}" style="display:flex; align-items:center; gap:8px; margin:0;">
-                        <label for="unit" style="font-weight:600; font-size:13px; margin:0; white-space:nowrap; color:#4b5563;">Unit:</label>
-                        <select id="unit" name="unit" onchange="this.form.submit()" style="font-size:13px; padding:6px 10px; border-radius:6px; border:1px solid #d1d5db; background:#fff;">
+                    <form method="GET" action="{{ route('dashboard') }}" class="lv-form-group">
+                        <label for="unit" class="lv-label">Unit:</label>
+                        <select id="unit" name="unit" class="lv-select" onchange="this.form.submit()">
                             @foreach ($units as $u)
                                 <option value="{{ $u->id }}" @selected($selectedUnit->id === $u->id)>
                                     {{ $u->kode }} — {{ $u->nama }} ({{ ucfirst($u->kategori) }})
@@ -92,10 +201,10 @@
                         <noscript><button class="btn btn-secondary btn-xs" type="submit">Pilih</button></noscript>
                     </form>
 
-                    <form method="GET" action="{{ route('dashboard') }}" style="display:flex; align-items:center; gap:8px; margin:0;">
+                    <form method="GET" action="{{ route('dashboard') }}" class="lv-form-group">
                         <input type="hidden" name="unit" value="{{ $selectedUnit->id }}">
-                        <label for="kategori" style="font-weight:600; font-size:13px; margin:0; white-space:nowrap; color:#4b5563;">Kategori:</label>
-                        <select id="kategori" name="kategori" onchange="this.form.submit()" style="font-size:13px; padding:6px 10px; border-radius:6px; border:1px solid #d1d5db; background:#fff;">
+                        <label for="kategori" class="lv-label">Kategori:</label>
+                        <select id="kategori" name="kategori" class="lv-select" onchange="this.form.submit()">
                             <option value="">Semua Kategori</option>
                             @foreach ($cameraKategoris as $kat)
                                 <option value="{{ $kat }}" @selected($kategori === $kat)>{{ ucfirst($kat) }}</option>
@@ -103,44 +212,32 @@
                         </select>
                         <noscript><button class="btn btn-secondary btn-xs" type="submit">Terapkan</button></noscript>
                     </form>
+
+                    <div class="lv-form-group">
+                        <label for="lv-mode" class="lv-label">Mode Stream:</label>
+                        <select id="lv-mode" class="lv-select">
+                            <option value="local" @selected($mode !== 'public')>Local Network</option>
+                            <option value="public" @selected($mode === 'public')>Public IP</option>
+                        </select>
+                    </div>
                 </div>
 
                 <div class="lv-toolbar-right">
-                    <div class="lv-tool-group">
-                        <label for="lv-mode" style="font-size:12px; color:#6b7280; font-weight:600;">Mode:</label>
-                        <select id="lv-mode" style="font-size:13px; padding:6px 10px; border-radius:6px; border:1px solid #d1d5db; background:#fff;">
-                            <option value="local" @selected($mode !== 'public')>Local</option>
-                            <option value="public" @selected($mode === 'public')>Public</option>
-                        </select>
-                    </div>
-
-                    <div class="lv-tool-group">
-                        <label for="lv-grid-select" style="font-size:12px; color:#6b7280; font-weight:600;">Grid:</label>
-                        <select id="lv-grid-select" style="font-size:13px; padding:6px 10px; border-radius:6px; border:1px solid #d1d5db; background:#fff;">
-                            <option value="1">1</option>
-                            <option value="4" selected>4</option>
-                            <option value="8">8</option>
-                            <option value="16">16</option>
-                        </select>
-                    </div>
-
-                    <div class="lv-actions">
-                        <span id="lv-active-count" class="badge" style="background:#e5e7eb; color:#374151; font-weight:600; padding:6px 10px; font-size:12px;">
-                            0 Kamera Aktif
-                        </span>
-                        <button id="lv-start-all" class="btn btn-primary" type="button" style="display:flex; align-items:center; gap:6px;" title="Putar semua kamera di unit ini secara otomatis">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                                <path d="M8 5v14l11-7z"/>
-                            </svg>
-                            Putar Semua
-                        </button>
-                        <button id="lv-stop-all" class="btn btn-secondary btn-danger-tint" type="button" style="display:flex; align-items:center; gap:6px;" title="Hentikan semua siaran kamera">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                                <path d="M6 6h12v12H6z"/>
-                            </svg>
-                            Hentikan Semua
-                        </button>
-                    </div>
+                    <span id="lv-active-count" class="lv-active-badge">
+                        0 Kamera Aktif
+                    </span>
+                    <button id="lv-start-all" class="btn btn-primary btn-sm" type="button" title="Putar semua kamera di unit ini secara otomatis">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M8 5v14l11-7z"/>
+                        </svg>
+                        Putar Semua
+                    </button>
+                    <button id="lv-stop-all" class="btn btn-secondary btn-danger-tint btn-sm" type="button" title="Hentikan semua siaran kamera">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M6 6h12v12H6z"/>
+                        </svg>
+                        Hentikan Semua
+                    </button>
                 </div>
             </div>
         </div>
@@ -211,9 +308,6 @@
                                                             @if ($camera->kategori)
                                                                 <span class="badge badge-kategori" style="font-size:10px; padding:1px 6px;">{{ $camera->kategori }}</span>
                                                             @endif
-                                                            @if (in_array($camera->id, $recordingCameraIds))
-                                                                <span class="badge badge-recording" style="font-size:10px; padding:1px 6px;">Rec</span>
-                                                            @endif
                                                         </div>
                                                     </div>
                                                 </div>
@@ -222,8 +316,8 @@
                                                 </div>
                                             </div>
 
-                                            <div class="lv-cam-subactions">
-                                                @if ($camera->can_ptz)
+                                            @if ($camera->can_ptz)
+                                                <div class="lv-cam-subactions">
                                                     <div class="lv-ptz">
                                                         @foreach (['Up', 'Left', 'Right', 'Down', 'ZoomIn', 'ZoomOut', 'Stop'] as $code)
                                                             <button class="ptz-send btn-xs" type="button"
@@ -231,21 +325,8 @@
                                                                     data-code="{{ $code }}">{{ $code === 'Stop' ? 'Stop' : $code }}</button>
                                                         @endforeach
                                                     </div>
-                                                @endif
-                                                <div class="lv-quick-tools">
-                                                    <button class="rec-restart btn-xs" type="button"
-                                                            data-url="{{ route('recordings.start') }}"
-                                                            data-camera-id="{{ $camera->id }}">
-                                                        {{ in_array($camera->id, $recordingCameraIds) ? 'Rekam Ulang' : 'Rekam' }}
-                                                    </button>
-                                                    <form method="POST" action="{{ route('alarms.store') }}" style="display:inline;"
-                                                          onsubmit="return confirm('Buat alarm manual untuk CH {{ $camera->channel }}?');">
-                                                        @csrf
-                                                        <input type="hidden" name="camera_id" value="{{ $camera->id }}">
-                                                        <button class="btn-xs btn-alarm-trigger" type="submit">Alarm</button>
-                                                    </form>
                                                 </div>
-                                            </div>
+                                            @endif
                                         </div>
                                     @endforeach
                                 </div>
@@ -282,43 +363,345 @@
     @endif
 
     <style>
-        /* Toolbar */
-        .lv-toolbar-card {
-            padding: 12px 18px;
+        /* Structured Dashboard Header */
+        .dash-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+        .dash-header-main {
+            flex: 1;
+            min-width: 280px;
+        }
+        .dash-header-title-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 6px;
+        }
+        .dash-title {
+            margin: 0;
+            font-size: 20px;
+            font-weight: 700;
+            color: #0f172a;
+            line-height: 1.25;
+        }
+        .user-scope-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 3px 10px;
+            border-radius: 9999px;
+            font-size: 11.5px;
+            font-weight: 600;
+            background: #f1f5f9;
+            color: #475569;
+            border: 1px solid #e2e8f0;
+        }
+        .scope-icon {
+            width: 13px;
+            height: 13px;
+            color: #64748b;
+            flex-shrink: 0;
+        }
+        .dash-subtitle {
+            margin: 0;
+            font-size: 13px;
+            color: #64748b;
+            line-height: 1.5;
+        }
+        .dash-header-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+        .dash-summary-bar {
+            display: inline-flex;
+            align-items: center;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 7px 14px;
+            gap: 14px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+        }
+        .summary-chip {
+            display: flex;
+            align-items: baseline;
+            gap: 5px;
+        }
+        .chip-num {
+            font-size: 15px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+        .chip-label {
+            font-size: 12px;
+            font-weight: 500;
+            color: #64748b;
+        }
+        .summary-sep {
+            width: 1px;
+            height: 16px;
+            background: #e2e8f0;
+        }
+
+        /* Clean Enterprise Unit Overview */
+        .unit-filter-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
             margin-bottom: 16px;
-            background: #fff;
-            border-radius: 10px;
-            border: 1px solid #e5e7eb;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 10px 14px;
+        }
+        .unit-filter-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            flex: 1;
+        }
+        .unit-search-box {
+            position: relative;
+            min-width: 240px;
+            flex: 1;
+            max-width: 340px;
+        }
+        .unit-search-icon {
+            position: absolute;
+            left: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 15px;
+            height: 15px;
+            color: #94a3b8;
+            pointer-events: none;
+        }
+        .unit-search-box input {
+            width: 100%;
+            padding: 7px 10px 7px 32px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 13px;
+            background: #f8fafc;
+            outline: none;
+            transition: border-color 0.12s, background 0.12s;
+        }
+        .unit-search-box input:focus {
+            background: #ffffff;
+            border-color: #2563eb;
+        }
+        .unit-cat-filter {
+            display: inline-flex;
+            gap: 4px;
+            background: #f1f5f9;
+            padding: 2px;
+            border-radius: 6px;
+        }
+        .unit-cat-pill {
+            background: transparent;
+            border: none;
+            padding: 4px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #64748b;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .unit-cat-pill:hover {
+            color: #0f172a;
+        }
+        .unit-cat-pill.active {
+            background: #ffffff;
+            color: #0f172a;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+        }
+        .unit-single-cat-badge {
+            display: inline-flex;
+            align-items: center;
+        }
+        .unit-total-label {
+            font-size: 12px;
+            font-weight: 500;
+            color: #64748b;
+            white-space: nowrap;
+        }
+        .unit-total-label strong {
+            color: #0f172a;
+        }
+
+        .unit-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+            gap: 14px;
+        }
+        .unit-card-link {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 16px 18px;
+            text-decoration: none;
+            color: inherit;
+            display: flex;
+            flex-direction: column;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .unit-card-link:hover {
+            border-color: #2563eb;
+            box-shadow: 0 2px 8px rgba(37, 99, 235, 0.08);
+        }
+        .unit-card-link:hover .unit-card-name {
+            color: #2563eb;
+        }
+        .unit-card-link:hover .unit-card-footer {
+            color: #2563eb;
+        }
+        .unit-card-link:hover .arrow-icon {
+            transform: translateX(3px);
+        }
+        .unit-card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+        .unit-code-badge {
+            font-family: var(--font-mono, monospace);
+            font-size: 11px;
+            font-weight: 700;
+            color: #475569;
+            background: #f1f5f9;
+            padding: 2px 6px;
+            border-radius: 4px;
+            border: 1px solid #e2e8f0;
+        }
+        .unit-card-name {
+            font-size: 14.5px;
+            font-weight: 700;
+            color: #0f172a;
+            margin-bottom: 8px;
+            line-height: 1.35;
+            transition: color 0.15s ease;
+        }
+        .unit-card-meta {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            color: #64748b;
+            margin-bottom: 12px;
+        }
+        .meta-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .meta-icon {
+            width: 14px;
+            height: 14px;
+            color: #94a3b8;
+            flex-shrink: 0;
+        }
+        .meta-sep {
+            color: #cbd5e1;
+        }
+        .unit-card-footer {
+            margin-top: auto;
+            padding-top: 10px;
+            border-top: 1px solid #f1f5f9;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: #94a3b8;
+            transition: color 0.15s ease;
+        }
+        .arrow-icon {
+            width: 13px;
+            height: 13px;
+            transition: transform 0.15s ease;
+        }
+
+        /* Liveview Control Toolbar */
+        .lv-toolbar-card {
+            padding: 10px 14px;
+            margin-bottom: 16px;
+            background: #ffffff;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.03);
         }
         .lv-toolbar-row {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 16px;
+            gap: 14px;
             flex-wrap: wrap;
         }
         .lv-toolbar-left {
             display: flex;
             align-items: center;
-            gap: 16px;
+            gap: 12px;
             flex-wrap: wrap;
         }
         .lv-toolbar-right {
             display: flex;
             align-items: center;
-            gap: 12px;
+            gap: 10px;
             flex-wrap: wrap;
         }
-        .lv-tool-group {
+        .lv-form-group {
             display: flex;
             align-items: center;
             gap: 6px;
+            margin: 0;
         }
-        .lv-actions {
-            display: flex;
+        .lv-label {
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #475569;
+            margin: 0;
+            white-space: nowrap;
+        }
+        .lv-select {
+            height: 34px;
+            padding: 0 10px;
+            font-size: 13px;
+            color: #1e293b;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            outline: none;
+            transition: border-color 0.12s;
+        }
+        .lv-select:focus {
+            border-color: #2563eb;
+        }
+        .lv-active-badge {
+            display: inline-flex;
             align-items: center;
-            gap: 8px;
+            gap: 5px;
+            height: 34px;
+            padding: 0 10px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #334155;
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
         }
         .btn-danger-tint {
             color: #b91c1c;
@@ -408,7 +791,7 @@
         .lv-cam-card.is-streaming {
             background: #f0fdf4;
             border-color: #86efac;
-            box-shadow: 0 0 0 1px #22c55e, 0 2px 6px rgba(34,197,94,0.12);
+            box-shadow: 0 0 0 1px #22c55e;
         }
         .lv-cam-card.is-starting {
             background: #fffbeb;
@@ -492,18 +875,12 @@
             background: #fef3c7;
             color: #b45309;
         }
-        @keyframes lv-pulse-beacon-anim {
-            0% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.8); }
-            70% { transform: scale(1.1); box-shadow: 0 0 0 5px rgba(255, 255, 255, 0); }
-            100% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); }
-        }
         .lv-pulse-beacon {
-            width: 8px;
-            height: 8px;
+            width: 7px;
+            height: 7px;
             border-radius: 50%;
             background: #fff;
             display: inline-block;
-            animation: lv-pulse-beacon-anim 1.4s infinite;
         }
         .lv-status-dot {
             width: 8px;
@@ -545,11 +922,6 @@
             background: #f3f4f6;
             color: #111827;
         }
-        .btn-alarm-trigger:hover {
-            background: #fee2e2;
-            color: #b91c1c;
-            border-color: #fca5a5;
-        }
         .lv-ptz {
             display: flex;
             gap: 3px;
@@ -583,16 +955,31 @@
             margin-bottom: 12px;
         }
 
-        /* Video Grid */
+        /* Video Grid - Fleksibel Otomatis */
         .lv-grid {
             display: none;
-            gap: 14px;
-            grid-template-columns: repeat(1, 1fr);
+            gap: 12px;
+            width: 100%;
+            align-content: start;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
         }
-        .lv-grid[data-cols="2"] { grid-template-columns: repeat(2, 1fr); }
-        .lv-grid[data-cols="3"] { grid-template-columns: repeat(3, 1fr); }
-        .lv-grid[data-cols="4"] { grid-template-columns: repeat(2, 1fr); }
-        .lv-grid[data-cols="8"] { grid-template-columns: repeat(4, 1fr); }
+        .lv-grid[data-cols="1"] {
+            grid-template-columns: 1fr;
+            max-width: 960px;
+            margin: 0 auto;
+        }
+        .lv-grid[data-cols="2"] {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .lv-grid[data-cols="3"] {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .lv-grid[data-cols="4"] {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+        .lv-grid[data-cols="5"] {
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+        }
 
         .lv-tile {
             background: #0f172a;
@@ -667,11 +1054,25 @@
         .lv-status-failed { color: #f87171; }
         .lv-status-failed::before { background: #ef4444; }
 
-        @media (max-width: 900px) {
+        @media (max-width: 1400px) {
+            .lv-grid[data-cols="4"],
+            .lv-grid[data-cols="5"] {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+        }
+        @media (max-width: 1024px) {
             .lv-grid[data-cols="3"],
             .lv-grid[data-cols="4"],
-            .lv-grid[data-cols="8"] {
-                grid-template-columns: repeat(1, 1fr);
+            .lv-grid[data-cols="5"] {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+        @media (max-width: 640px) {
+            .lv-grid[data-cols="2"],
+            .lv-grid[data-cols="3"],
+            .lv-grid[data-cols="4"],
+            .lv-grid[data-cols="5"] {
+                grid-template-columns: 1fr;
             }
         }
     </style>
@@ -689,6 +1090,7 @@
             const URLS = {
                 start: @json(route('liveview.start')),
                 stop: @json(route('liveview.stop')),
+                stopAll: @json(route('liveview.stopAll')),
                 status: @json(route('liveview.status')),
             };
             const DEFAULT_MODE = @json($mode);
@@ -726,7 +1128,6 @@
             const emptyPlaceholder = document.getElementById('lv-empty-placeholder');
             const alertEl = document.getElementById('lv-alert');
             const modeEl = document.getElementById('lv-mode');
-            const gridSelect = document.getElementById('lv-grid-select');
             const activeCountBadge = document.getElementById('lv-active-count');
             const startAllBtn = document.getElementById('lv-start-all');
             const stopAllBtn = document.getElementById('lv-stop-all');
@@ -771,7 +1172,7 @@
                 card.classList.remove('is-starting');
                 card.classList.add('is-streaming');
                 const pill = card.querySelector('.lv-stream-pill');
-                if (pill) pill.textContent = '● LIVE';
+                if (pill) pill.textContent = 'LIVE';
 
                 const playIcon = card.querySelector('.lv-icon-idle-play');
                 const pulse = card.querySelector('.lv-pulse-beacon');
@@ -800,7 +1201,6 @@
             function savePreferences() {
                 try {
                     localStorage.setItem(STORAGE_PREFIX + 'pref_mode', modeEl.value);
-                    localStorage.setItem(STORAGE_PREFIX + 'pref_grid', gridSelect.value);
                 } catch (e) {}
             }
 
@@ -810,11 +1210,6 @@
                     if (savedMode && (savedMode === 'local' || savedMode === 'public')) {
                         modeEl.value = savedMode;
                         state.mode = savedMode;
-                    }
-                    const savedGrid = localStorage.getItem(STORAGE_PREFIX + 'pref_grid');
-                    if (savedGrid) {
-                        gridSelect.value = savedGrid;
-                        state.grid = parseInt(savedGrid, 10) || 4;
                     }
                 } catch (e) {}
             }
@@ -850,10 +1245,21 @@
                 if (emptyPlaceholder) emptyPlaceholder.style.display = 'none';
 
                 let cols = 1;
-                if (count === 2) cols = 2;
-                else if (count === 3) cols = 3;
-                else if (count === 4) cols = 2;
-                else if (count > 4) cols = 4;
+                if (count === 1) {
+                    cols = 1;
+                } else if (count === 2) {
+                    cols = 2;
+                } else if (count === 3) {
+                    cols = 3;
+                } else if (count === 4) {
+                    cols = 2;
+                } else if (count <= 6) {
+                    cols = 3;
+                } else if (count <= 16) {
+                    cols = 4;
+                } else {
+                    cols = 5;
+                }
                 gridEl.setAttribute('data-cols', String(cols));
             }
 
@@ -896,7 +1302,7 @@
                 fsBtn.className = 'lv-cap-btn';
                 fsBtn.type = 'button';
                 fsBtn.title = 'Layar Penuh';
-                fsBtn.textContent = '⛶';
+                fsBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:inline-block; vertical-align:middle;"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>';
                 fsBtn.addEventListener('click', function () {
                     if (!document.fullscreenElement) {
                         tile.requestFullscreen().catch(function () {});
@@ -910,7 +1316,7 @@
                 stopBtn.className = 'lv-cap-btn lv-cap-stop';
                 stopBtn.type = 'button';
                 stopBtn.title = 'Hentikan stream kamera ini';
-                stopBtn.textContent = '✕ Stop';
+                stopBtn.textContent = 'Stop';
                 actionsDiv.appendChild(stopBtn);
 
                 cap.appendChild(actionsDiv);
@@ -1030,16 +1436,20 @@
             }
 
             function stopAllStreams() {
-                try {
-                    sessionStorage.setItem(getStorageKey('user_paused'), '1');
-                } catch (e) {}
                 Object.keys(state.streams).forEach(stopStream);
                 document.querySelectorAll('.lv-cam-card').forEach(function (card) {
                     const cId = parseInt(card.dataset.cameraId, 10);
                     resetCameraCard(cId);
                 });
                 updateActiveCountBadge();
-                saveActiveStreamingState();
+
+                // Bersihkan juga seluruh proses FFmpeg di server (termasuk proses yatim/orphan)
+                if (URLS.stopAll) {
+                    fetch(URLS.stopAll, {
+                        method: 'POST',
+                        headers: headers,
+                    }).catch(function () {});
+                }
             }
 
             async function startSingleStream(card) {
@@ -1056,14 +1466,7 @@
                     }
                 }
 
-                // Cek batas grid monitor
-                const gridLimit = parseInt(gridSelect.value, 10) || 4;
-                const currentCount = Object.keys(state.streams).length;
-                if (currentCount >= gridLimit) {
-                    showAlert('Batas tampilan grid (' + gridLimit + ' layar) telah tercapai. Hentikan kamera yang sedang tayang atau ubah pilihan Grid di toolbar.');
-                    return;
-                }
-
+                // Mulai stream kamera
                 hideAlert();
                 card.classList.add('is-starting');
                 const pill = card.querySelector('.lv-stream-pill');
@@ -1106,38 +1509,27 @@
 
             async function startAllStreams() {
                 hideAlert();
-                try {
-                    sessionStorage.removeItem(getStorageKey('user_paused'));
-                } catch (e) {}
-                const gridLimit = parseInt(gridSelect.value, 10) || 4;
                 const cards = Array.from(document.querySelectorAll('.lv-cam-card:not(.lv-cam-disabled)'));
 
-                for (const card of cards) {
-                    if (Object.keys(state.streams).length >= gridLimit) {
-                        break;
-                    }
+                cards.forEach(function (card, index) {
                     const cId = parseInt(card.dataset.cameraId, 10);
                     const isRunning = Object.values(state.streams).some(s => s.cameraId === cId);
                     if (!isRunning && !card.classList.contains('is-starting')) {
-                        await startSingleStream(card);
+                        setTimeout(function () {
+                            startSingleStream(card);
+                        }, index * 80);
                     }
-                }
+                });
             }
 
             // Event Listeners untuk Interaksi Otomatis Kamera
             document.querySelectorAll('.lv-cam-card').forEach(function (card) {
                 card.addEventListener('click', function () {
-                    try {
-                        sessionStorage.removeItem(getStorageKey('user_paused'));
-                    } catch (e) {}
                     startSingleStream(card);
                 });
                 card.addEventListener('keydown', function (e) {
                     if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
-                        try {
-                            sessionStorage.removeItem(getStorageKey('user_paused'));
-                        } catch (e) {}
                         startSingleStream(card);
                     }
                 });
@@ -1166,70 +1558,67 @@
                 applyModeVisibility();
             });
 
-            gridSelect.addEventListener('change', function () {
-                state.grid = parseInt(gridSelect.value, 10) || 4;
-                savePreferences();
-                updateGridCols();
-            });
-
-            window.addEventListener('pagehide', function () {
+            function cleanupBeforeUnload() {
+                // 1. Hentikan pemutaran video di browser seketika agar CPU & memori langsung bebas
                 Object.keys(state.streams).forEach(function (streamKey) {
-                    fetch(URLS.stop, {
-                        method: 'POST',
-                        headers: headers,
-                        keepalive: true,
-                        body: JSON.stringify({ stream_key: streamKey }),
-                    }).catch(function () {});
+                    const stream = state.streams[streamKey];
+                    if (!stream) return;
+                    if (stream.poller) {
+                        clearInterval(stream.poller);
+                    }
+                    try {
+                        if (stream.hls) {
+                            stream.hls.stopLoad();
+                            stream.hls.destroy();
+                        }
+                    } catch (e) {}
+
+                    if (stream.tile) {
+                        const vid = stream.tile.querySelector('video');
+                        if (vid) {
+                            vid.pause();
+                            vid.removeAttribute('src');
+                            try { vid.load(); } catch (e) {}
+                        }
+                    }
                 });
                 state.streams = {};
-            });
+
+                // 2. Kirim 1 sinyal stopAll via keepalive agar backend langsung mematikan proses FFmpeg kamera unit sebelumnya
+                if (URLS.stopAll) {
+                    try {
+                        fetch(URLS.stopAll, {
+                            method: 'POST',
+                            headers: headers,
+                            keepalive: true,
+                            body: JSON.stringify({}),
+                        }).catch(function () {});
+                    } catch (e) {}
+                }
+            }
+
+            window.addEventListener('beforeunload', cleanupBeforeUnload);
+            window.addEventListener('pagehide', cleanupBeforeUnload);
+
+            // Hook pembersihan saat berpindah unit atau kategori via dropdown
+            const unitSelectEl = document.getElementById('unit');
+            if (unitSelectEl) {
+                unitSelectEl.addEventListener('change', cleanupBeforeUnload);
+            }
+            const katSelectEl = document.getElementById('kategori');
+            if (katSelectEl) {
+                katSelectEl.addEventListener('change', cleanupBeforeUnload);
+            }
 
             // Initial Setup
             restorePreferences();
             applyModeVisibility();
             updateActiveCountBadge();
 
-            const JUST_LOGGED_IN = @json($justLoggedIn ?? false);
-            if (JUST_LOGGED_IN) {
-                try {
-                    sessionStorage.removeItem(getStorageKey('user_paused'));
-                } catch (e) {}
-            }
-
-            const userPaused = (function () {
-                try {
-                    return sessionStorage.getItem(getStorageKey('user_paused')) === '1';
-                } catch (e) {
-                    return false;
-                }
-            })();
-
-            // Otomatis putar siaran kamera saat halaman dimuat
-            if (!userPaused) {
-                let resumed = false;
-                if (isStreamingSavedActive()) {
-                    try {
-                        const raw = localStorage.getItem(getStorageKey('active_cams'));
-                        if (raw) {
-                            const ids = JSON.parse(raw);
-                            if (Array.isArray(ids) && ids.length > 0) {
-                                ids.forEach(function (id) {
-                                    const card = document.querySelector('.lv-cam-card[data-camera-id="' + id + '"]:not(.lv-cam-disabled)');
-                                    if (card) {
-                                        startSingleStream(card);
-                                        resumed = true;
-                                    }
-                                });
-                            }
-                        }
-                    } catch (e) {}
-                }
-
-                // Jika belum ada kamera yang tersimpan atau baru pertama login, putar semua kamera otomatis
-                if (!resumed) {
-                    startAllStreams();
-                }
-            }
+            // Otomatis langsung putar SEMUA kamera saat unit dibuka tanpa harus klik tombol apapun
+            setTimeout(function () {
+                startAllStreams();
+            }, 100);
         })();
     </script>
 @endpush
@@ -1254,28 +1643,6 @@
                 alertEl.style.display = 'block';
             }
 
-            document.querySelectorAll('.rec-restart').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    fetch(btn.dataset.url, {
-                        method: 'POST',
-                        headers: headers,
-                        body: JSON.stringify({
-                            camera_id: parseInt(btn.dataset.cameraId, 10),
-                            mode: 'local',
-                        }),
-                    })
-                        .then(function (r) { return r.json(); })
-                        .then(function (data) {
-                            if (!data.ok) {
-                                show(data.error || 'Rekaman gagal dimulai.');
-                            } else {
-                                location.reload();
-                            }
-                        })
-                        .catch(function () { show('Gagal terhubung ke server.'); });
-                });
-            });
-
             document.querySelectorAll('.ptz-send').forEach(function (btn) {
                 btn.addEventListener('click', function () {
                     const code = btn.dataset.code;
@@ -1295,5 +1662,48 @@
                 });
             });
         })();
+
+        // Filter and Search for Dashboard Units Overview
+        let currentCategoryFilter = 'all';
+
+        function filterUnitCards() {
+            const searchInput = document.getElementById('unit-search');
+            const query = (searchInput ? searchInput.value : '').toLowerCase().trim();
+            const cards = document.querySelectorAll('.unit-card-item');
+            let visibleCount = 0;
+
+            cards.forEach(function (card) {
+                const name = (card.dataset.name || '').toLowerCase();
+                const code = (card.dataset.code || '').toLowerCase();
+                const kat = (card.dataset.kategori || '').toLowerCase();
+
+                const matchesText = !query || name.includes(query) || code.includes(query);
+                const matchesCat = currentCategoryFilter === 'all' || kat === currentCategoryFilter;
+
+                if (matchesText && matchesCat) {
+                    card.style.display = '';
+                    visibleCount++;
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+
+            const countEl = document.getElementById('visible-unit-count');
+            if (countEl) countEl.textContent = visibleCount;
+
+            const noMatchEl = document.getElementById('no-units-match');
+            if (noMatchEl) {
+                noMatchEl.style.display = (visibleCount === 0) ? 'block' : 'none';
+            }
+        }
+
+        function filterByCategory(category, btn) {
+            currentCategoryFilter = category.toLowerCase();
+            document.querySelectorAll('#category-filter-tabs .unit-cat-pill').forEach(function (b) {
+                b.classList.remove('active');
+            });
+            if (btn) btn.classList.add('active');
+            filterUnitCards();
+        }
     </script>
 @endpush

@@ -30,6 +30,7 @@ class CameraController extends Controller
     public function store(Request $request, Dvr $dvr): RedirectResponse
     {
         $data = $this->validated($request, $dvr);
+        $data['can_ptz'] = $request->boolean('can_ptz');
 
         $dvr->cameras()->create($data);
 
@@ -53,6 +54,7 @@ class CameraController extends Controller
         abort_unless($camera->dvr_id === $dvr->id, 404);
 
         $data = $this->validated($request, $dvr, $camera);
+        $data['can_ptz'] = $request->boolean('can_ptz');
 
         $camera->update($data);
 
@@ -81,6 +83,7 @@ class CameraController extends Controller
             ],
             'nama_lokasi' => ['required', 'string', 'max:255'],
             'kategori' => ['nullable', 'string', 'max:255'],
+            'can_ptz' => ['nullable', 'boolean'],
         ]);
     }
 }

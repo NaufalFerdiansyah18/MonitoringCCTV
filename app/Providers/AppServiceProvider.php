@@ -2,7 +2,6 @@
 
 namespace App\Providers;
 
-use App\Models\Alarm;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -28,15 +27,6 @@ class AppServiceProvider extends ServiceProvider
         View::composer('layouts.app', function ($view) {
             $user = Auth::user();
 
-            $unseenAlarmCount = $user
-                ? Alarm::query()
-                    ->whereNull('seen_at')
-                    ->whereHas('camera.dvr.unit', function ($query) use ($user) {
-                        $query->whereIn('kategori', $user->allowedUnitCategories()->all());
-                    })
-                    ->count()
-                : 0;
-
             $sidebarDvrs = $user
                 ? \App\Models\Dvr::query()
                     ->whereHas('unit', function ($query) use ($user) {
@@ -49,7 +39,6 @@ class AppServiceProvider extends ServiceProvider
                 : collect();
 
             $view->with([
-                'unseenAlarmCount' => $unseenAlarmCount,
                 'sidebarDvrs' => $sidebarDvrs,
             ]);
         });

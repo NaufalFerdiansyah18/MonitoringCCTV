@@ -78,9 +78,9 @@
                                 <div style="display:flex; gap:6px; flex-wrap:wrap;">
                                     @forelse ($group->unitCategoryRows as $kategori)
                                         <span class="badge badge-{{ strtolower($kategori->kategori) }}">
-                                            @if (strtolower($kategori->kategori) === 'kebun') 🌿 Kebun
-                                            @elseif (strtolower($kategori->kategori) === 'pks') 🏭 PKS
-                                            @elseif (strtolower($kategori->kategori) === 'biogas') ⚡ Biogas
+                                            @if (strtolower($kategori->kategori) === 'kebun') Kebun
+                                            @elseif (strtolower($kategori->kategori) === 'pks') PKS
+                                            @elseif (strtolower($kategori->kategori) === 'biogas') Biogas
                                             @else {{ ucfirst($kategori->kategori) }}
                                             @endif
                                         </span>

@@ -53,14 +53,4 @@ class Camera extends Model
     {
         return $this->belongsTo(Dvr::class);
     }
-
-    public function recordings(): HasMany
-    {
-        return $this->hasMany(Recording::class);
-    }
-
-    public function alarms(): HasMany
-    {
-        return $this->hasMany(Alarm::class);
-    }
 }

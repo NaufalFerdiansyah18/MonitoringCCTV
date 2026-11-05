@@ -4,15 +4,12 @@ namespace Tests\Feature;
 
 use App\Models\Camera;
 use App\Models\Dvr;
-use App\Models\Recording;
 use App\Models\TechnicalGroup;
 use App\Models\TechnicalGroupUnitCategory;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\PtzService;
-use App\Services\RecordingExporter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Tests\TestCase;
 
 class PtzExportTest extends TestCase
@@ -44,12 +41,9 @@ class PtzExportTest extends TestCase
         $this->app->instance(PtzService::class, new PtzService($requester));
     }
 
-    public function test_guest_is_redirected_for_ptz_and_export(): void
+    public function test_guest_is_redirected_for_ptz(): void
     {
         $this->post(route('ptz.send', ['camera' => 1]), ['action' => 'start', 'code' => 'Up'])
-            ->assertRedirect(route('login'));
-
-        $this->get(route('recordings.export', ['recording' => 1]))
             ->assertRedirect(route('login'));
     }
 
@@ -138,85 +132,5 @@ class PtzExportTest extends TestCase
             ->assertJson(['ok' => true]);
 
         $this->assertStringEndsWith('action=stop&code=Stop&channel=2', $captured['url']);
-    }
-
-    public function test_export_ffmpeg_missing_returns_clear_error(): void
-    {
-        config(['cctv.ffmpeg_path' => null]);
-
-        $admin = User::factory()->superadmin()->create();
-        $unit = Unit::factory()->create();
-        $camera = $this->cameraOn($unit);
-        $recording = Recording::factory()->create([
-            'camera_id' => $camera->id,
-            'stream_key' => 'rec-99',
-        ]);
-
-        $hlsDir = public_path('hls').DIRECTORY_SEPARATOR.'rec-99';
-        @mkdir($hlsDir, 0755, true);
-        @file_put_contents($hlsDir.DIRECTORY_SEPARATOR.'index.m3u8', "#EXTM3U\n");
-
-        try {
-            $this->from(route('recordings.index'))
-                ->actingAs($admin)
-                ->get(route('recordings.export', $recording))
-                ->assertRedirect(route('recordings.index'))
-                ->assertSessionHasErrors('export');
-
-            $this->assertStringContainsString('FFmpeg', (string) session('errors')->first('export'));
-        } finally {
-            @unlink($hlsDir.DIRECTORY_SEPARATOR.'index.m3u8');
-            @rmdir($hlsDir);
-        }
-    }
-
-    public function test_export_runs_remux_with_stub_and_returns_mp4(): void
-    {
-        $captured = [];
-        $runner = function (array $cmd) use (&$captured): bool {
-            $captured[] = $cmd;
-            file_put_contents(end($cmd), "\x00\x00\x00\x18ftypmp42");
-
-            return true;
-        };
-        $exporter = new RecordingExporter($runner);
-
-        $unit = Unit::factory()->create();
-        $camera = $this->cameraOn($unit);
-        $recording = Recording::factory()->create([
-            'camera_id' => $camera->id,
-            'stream_key' => 'rec-88',
-        ]);
-
-        $hlsDir = public_path('hls').DIRECTORY_SEPARATOR.'rec-88';
-        @mkdir($hlsDir, 0755, true);
-        @file_put_contents($hlsDir.DIRECTORY_SEPARATOR.'index.m3u8', "#EXTM3U\n");
-
-        $response = null;
-
-        try {
-            $response = $exporter->export($recording);
-
-            $this->assertInstanceOf(BinaryFileResponse::class, $response);
-            $this->assertCount(1, $captured);
-
-            $flat = implode(' ', $captured[0]);
-            $this->assertStringContainsString('-c copy', $flat);
-            $this->assertStringContainsString('aac_adtstoasc', $flat);
-            $this->assertSame('export.mp4', basename((string) $captured[0][count($captured[0]) - 1]));
-            $this->assertStringContainsString(
-                storage_path('app'.DIRECTORY_SEPARATOR.'tmp'.DIRECTORY_SEPARATOR.'export'),
-                $response->getFile()->getPath()
-            );
-            $this->assertStringContainsString('ftypmp42', file_get_contents($response->getFile()->getPathname()));
-        } finally {
-            $file = $response?->getFile();
-            if ($file !== null) {
-                @unlink($file->getPathname());
-                @rmdir($file->getPath());
-            }
-            @unlink($hlsDir.DIRECTORY_SEPARATOR.'index.m3u8');
-            @rmdir($hlsDir);
-        }
     }
 }

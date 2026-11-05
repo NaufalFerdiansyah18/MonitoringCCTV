@@ -33,6 +33,20 @@ class AuthRbacTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_superadmin_can_login_using_username(): void
+    {
+        $admin = User::factory()->superadmin()->create([
+            'username' => 'superadmin_test',
+        ]);
+
+        $this->post(route('login'), [
+            'login' => 'superadmin_test',
+            'password' => 'password',
+        ])->assertRedirect(route('dashboard'));
+
+        $this->assertAuthenticatedAs($admin);
+    }
+
     public function test_login_fails_with_wrong_password(): void
     {
         $admin = User::factory()->superadmin()->create();
@@ -140,6 +154,24 @@ class AuthRbacTest extends TestCase
             'id' => $admin->id,
             'role' => 'superadmin',
             'technical_group_id' => null,
+        ]);
+    }
+
+    public function test_superadmin_can_edit_own_profile_without_role_parameter(): void
+    {
+        $admin = User::factory()->superadmin()->create();
+
+        $this->actingAs($admin)
+            ->put(route('admin.users.update', $admin), [
+                'name' => 'Superadmin Updated',
+                'email' => $admin->email,
+            ])
+            ->assertRedirect(route('admin.users.index'));
+
+        $this->assertDatabaseHas('users', [
+            'id' => $admin->id,
+            'name' => 'Superadmin Updated',
+            'role' => 'superadmin',
         ]);
     }
 

@@ -19,7 +19,7 @@
             <label for="channel">Channel Kamera <span class="required-mark">*</span></label>
             <div style="display:flex; align-items:center; gap:12px; margin-bottom:8px;">
                 <input type="number" id="channel" name="channel" value="{{ old('channel', $camera->channel) }}" required min="1" max="16" style="max-width:140px;" placeholder="1 - 16">
-                <span style="font-size:12.5px; color:#64748b;">Pilih nomor channel dari tombol di bawah:</span>
+                <span style="font-size:12.5px; color:#64748b;">Pilih Nomor Channel:</span>
             </div>
 
             <div class="channel-grid">
@@ -60,6 +60,14 @@
             </div>
             <p class="form-hint">Kategori kamera membantu penyaringan cepat di monitor liveview.</p>
             @error('kategori') <div class="error-text">{{ $message }}</div> @enderror
+        </div>
+
+        <div class="form-group" style="margin-top: 14px;">
+            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 500;">
+                <input type="checkbox" name="can_ptz" value="1" @checked(old('can_ptz', $camera->can_ptz)) style="width: 16px; height: 16px;">
+                <span>Kamera ini mendukung kontrol PTZ (Pan-Tilt-Zoom)</span>
+            </label>
+            <p class="form-hint" style="margin-left: 24px;">Jika dicentang, tombol navigasi kamera (Atas, Bawah, Kiri, Kanan, Zoom) akan tersedia di liveview.</p>
         </div>
 
         <div class="actions" style="margin-top: 24px; padding-top: 16px; border-top: 1px solid #f1f5f9;">

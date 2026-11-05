@@ -34,7 +34,7 @@
         .form-group { margin-bottom: 16px; }
         label { display: block; font-size: 13px; color: #374151; margin-bottom: 6px; font-weight: 600; }
 
-        input[type="email"], input[type="password"] {
+        input[type="text"], input[type="email"], input[type="password"] {
             width: 100%; padding: 11px 14px; border-radius: 8px;
             border: 1px solid #d1d5db; background: #fff; color: #111827; font-size: 14px;
         }
@@ -79,13 +79,13 @@
             <div class="info-text">{{ session('info') }}</div>
         @endif
 
-        @error('email')
-            <div class="error-text">{{ $message }}</div>
-        @enderror
+        @if ($errors->has('login') || $errors->has('email'))
+            <div class="error-text">{{ $errors->first('login') ?: $errors->first('email') }}</div>
+        @endif
 
         <div class="form-group">
-            <label for="email">Email</label>
-            <input type="email" id="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="username">
+            <label for="login">Email atau Username</label>
+            <input type="text" id="login" name="login" value="{{ old('login', old('email')) }}" required autofocus autocomplete="username" placeholder="Masukkan email atau username">
         </div>
 
         <div class="form-group">
@@ -99,6 +99,10 @@
         </label>
 
         <button type="submit">Masuk</button>
+
+        <div style="margin-top: 22px; padding-top: 14px; border-top: 1px solid #f1f5f9; text-align: center; font-size: 11.5px; color: #94a3b8;">
+            &copy; {{ date('Y') }} PTPN IV Regional III
+        </div>
     </form>
 </body>
 </html>

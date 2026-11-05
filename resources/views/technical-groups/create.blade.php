@@ -45,19 +45,12 @@
                 @foreach ($kategoris as $kategori)
                     @php
                         $isChecked = in_array($kategori, old('kategoris', []));
-                        $icons = [
-                            'kebun' => '🌿',
-                            'pks' => '🏭',
-                            'biogas' => '⚡',
-                        ];
-                        $icon = $icons[strtolower($kategori)] ?? '📹';
                         $label = $kategori === 'pks' ? 'PKS (Pabrik)' : ($kategori === 'biogas' ? 'Pembangkit Biogas' : ucfirst($kategori));
                     @endphp
                     <label class="checkbox-card {{ $isChecked ? 'is-checked' : '' }}" style="cursor: pointer;">
                         <input type="checkbox" name="kategoris[]" value="{{ $kategori }}"
                                @checked($isChecked)
                                onchange="this.closest('.checkbox-card').classList.toggle('is-checked', this.checked)">
-                        <span style="font-size: 18px;">{{ $icon }}</span>
                         <div>
                             <div style="font-weight: 600; font-size: 13px;">{{ $label }}</div>
                             <div style="font-size: 11px; color: #64748b;">Unit {{ strtoupper($kategori) }}</div>
@@ -70,7 +63,7 @@
         </div>
 
         <div class="info-banner" style="margin-top: 14px;">
-            <strong>💡 Info:</strong> Pengguna dengan peran Teknis yang dimasukkan ke grup ini akan otomatis disesuaikan hak akses kameranya.
+            <strong>Info:</strong> Pengguna dengan peran Teknis yang dimasukkan ke grup ini akan otomatis disesuaikan hak akses kameranya.
         </div>
 
         <div class="actions" style="margin-top: 24px;">

@@ -25,13 +25,62 @@
         <div class="form-row">
             <div class="form-group">
                 <label for="unit_id">Unit Operasional <span class="required-mark">*</span></label>
-                <select id="unit_id" name="unit_id" required autofocus>
-                    <option value="">— Pilih unit lokasi —</option>
-                    @foreach ($units as $unit)
-                        <option value="{{ $unit->id }}" @selected(old('unit_id') == $unit->id)>{{ $unit->kode }} — {{ $unit->nama }} ({{ ucfirst($unit->kategori) }})</option>
-                    @endforeach
-                </select>
-                <p class="form-hint">Pilih unit (PKS, Biogas, atau Kebun) tempat DVR ini berada.</p>
+                <div class="searchable-select" data-searchable-select id="unit-searchable-select">
+                    <select id="unit_id" name="unit_id" class="ss-native-select" required>
+                        <option value="">— Pilih unit lokasi —</option>
+                        @foreach ($units as $unit)
+                            <option value="{{ $unit->id }}"
+                                    data-kode="{{ $unit->kode }}"
+                                    data-nama="{{ $unit->nama }}"
+                                    data-kategori="{{ $unit->kategori }}"
+                                    @selected(old('unit_id') == $unit->id)>
+                                {{ $unit->kode }} — {{ $unit->nama }} ({{ ucfirst($unit->kategori) }})
+                            </option>
+                        @endforeach
+                    </select>
+
+                    <div class="ss-trigger" tabindex="0" role="combobox" aria-expanded="false" aria-haspopup="listbox" id="unit-ss-trigger">
+                        <div class="ss-selected-value">
+                            <span class="ss-placeholder">— Pilih unit lokasi —</span>
+                        </div>
+                        <svg class="ss-arrow-icon" width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd"/>
+                        </svg>
+                    </div>
+
+                    <div class="ss-dropdown-menu">
+                        <div class="ss-search-container">
+                            <svg class="ss-search-icon" width="14" height="14" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/>
+                            </svg>
+                            <input type="text" class="ss-search-input" placeholder="Cari kode, nama, atau kategori unit..." autocomplete="off">
+                            <button type="button" class="ss-clear-search-btn" style="display:none;" title="Bersihkan">&times;</button>
+                        </div>
+                        <div class="ss-options-list" role="listbox">
+                            @foreach ($units as $unit)
+                                <div class="ss-option-item"
+                                     role="option"
+                                     data-value="{{ $unit->id }}"
+                                     data-kode="{{ $unit->kode }}"
+                                     data-nama="{{ $unit->nama }}"
+                                     data-kategori="{{ $unit->kategori }}"
+                                     data-search="{{ strtolower($unit->kode . ' ' . $unit->nama . ' ' . $unit->kategori) }}">
+                                    <div style="display:flex; align-items:center; gap:8px;">
+                                        <span class="unit-code" style="font-size:11.5px; padding:1px 6px;">{{ $unit->kode }}</span>
+                                        <span style="color:var(--text-heading); font-weight:500;">{{ $unit->nama }}</span>
+                                    </div>
+                                    <span class="ss-badge ss-badge-{{ strtolower($unit->kategori) }}">
+                                        {{ $unit->kategori === 'pks' ? 'PKS' : ucfirst($unit->kategori) }}
+                                    </span>
+                                </div>
+                            @endforeach
+                            <div class="ss-empty-message" style="display:none;">
+                                Unit tidak ditemukan
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <p class="form-hint">Cari dan pilih unit operasional (PKS, Biogas, atau Kebun).</p>
                 @error('unit_id') <div class="error-text">{{ $message }}</div> @enderror
             </div>
             <div class="form-group">

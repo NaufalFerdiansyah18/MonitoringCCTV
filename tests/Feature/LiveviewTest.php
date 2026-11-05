@@ -149,18 +149,26 @@ class LiveviewTest extends TestCase
 
     public function test_start_rejected_when_max_concurrent_streams_reached(): void
     {
-        config(['cctv.max_concurrent_streams' => 0]);
+        config(['cctv.max_concurrent_streams' => 1]);
 
         $admin = User::factory()->superadmin()->create();
         $unit = Unit::factory()->create();
         $camera = $this->cameraOn($unit);
 
-        $response = $this->actingAs($admin)
-            ->postJson(route('liveview.start'), ['camera_id' => $camera->id, 'mode' => 'local'])
-            ->assertOk()
-            ->assertJson(['ok' => false]);
+        $pidsDir = storage_path('app'.DIRECTORY_SEPARATOR.'hls');
+        @mkdir($pidsDir, 0755, true);
+        @file_put_contents($pidsDir.DIRECTORY_SEPARATOR.'cam-dummy.pid', (string) getmypid());
 
-        $this->assertStringContainsString('Batas stream bersamaan', (string) $response->json('error'));
+        try {
+            $response = $this->actingAs($admin)
+                ->postJson(route('liveview.start'), ['camera_id' => $camera->id, 'mode' => 'local'])
+                ->assertOk()
+                ->assertJson(['ok' => false]);
+
+            $this->assertStringContainsString('Batas stream bersamaan', (string) $response->json('error'));
+        } finally {
+            @unlink($pidsDir.DIRECTORY_SEPARATOR.'cam-dummy.pid');
+        }
     }
 
     public function test_stream_key_is_built_from_camera_id(): void
@@ -230,9 +238,33 @@ class LiveviewTest extends TestCase
             ->assertDontSee('Kamera Dua');
     }
 
-    public function test_pks_and_biogas_accounts_auto_select_unit_and_render_autostart_on_login(): void
+    public function test_stream_manager_stop_except_stops_only_unlisted_streams(): void
     {
-        // 1. Uji akun PKS
+        $manager = app(StreamManager::class);
+        $pidsDir = storage_path('app'.DIRECTORY_SEPARATOR.'hls');
+        @mkdir($pidsDir, 0755, true);
+
+        $pidFile1 = $pidsDir.DIRECTORY_SEPARATOR.'cam-101.pid';
+        $pidFile2 = $pidsDir.DIRECTORY_SEPARATOR.'cam-102.pid';
+        @file_put_contents($pidFile1, '0');
+        @file_put_contents($pidFile2, '0');
+
+        $this->assertFileExists($pidFile1);
+        $this->assertFileExists($pidFile2);
+
+        // Keep cam-102, stop cam-101
+        $manager->stopExcept(['cam-102']);
+
+        $this->assertFileDoesNotExist($pidFile1);
+        $this->assertFileExists($pidFile2);
+
+        // Clean up
+        @unlink($pidFile2);
+    }
+
+    public function test_pks_and_biogas_accounts_see_dashboard_overview_same_as_superadmin(): void
+    {
+        // 1. Uji akun PKS di dashboard (melihat overview kartu unit PKS)
         $groupPks = TechnicalGroup::factory()->create(['nama' => 'PKS']);
         TechnicalGroupUnitCategory::create(['technical_group_id' => $groupPks->id, 'kategori' => 'pks']);
         $userPks = User::factory()->withTechnicalGroup($groupPks)->create([
@@ -240,7 +272,7 @@ class LiveviewTest extends TestCase
             'role' => User::ROLE_TEKNIS,
         ]);
         $unitPks1 = Unit::factory()->create(['kategori' => 'pks', 'nama' => 'PKS Sei Galuh']);
-        $cameraPks = $this->cameraOn($unitPks1);
+        $this->cameraOn($unitPks1);
 
         $loginResponse = $this->post(route('login'), [
             'email' => 'pks@cctv.local',
@@ -250,12 +282,18 @@ class LiveviewTest extends TestCase
 
         $dashboardResponse = $this->actingAs($userPks)->get(route('dashboard'));
         $dashboardResponse->assertOk()
+            ->assertViewHas('selectedUnit', null)
+            ->assertSee('PKS Sei Galuh');
+
+        // Saat memilih unit PKS spesifik, siaran liveview ditampilkan
+        $this->actingAs($userPks)->get(route('dashboard', ['unit' => $unitPks1->id]))
+            ->assertOk()
             ->assertViewHas('selectedUnit', fn ($u) => $u && $u->id === $unitPks1->id)
             ->assertSee('PKS Sei Galuh')
             ->assertSee('Gerbang')
             ->assertSee('startAllStreams();', false);
 
-        // 2. Uji akun Biogas
+        // 2. Uji akun Biogas di dashboard (melihat overview kartu unit Biogas)
         $groupBiogas = TechnicalGroup::factory()->create(['nama' => 'Biogas']);
         TechnicalGroupUnitCategory::create(['technical_group_id' => $groupBiogas->id, 'kategori' => 'biogas']);
         $userBiogas = User::factory()->withTechnicalGroup($groupBiogas)->create([
@@ -267,24 +305,14 @@ class LiveviewTest extends TestCase
 
         $this->actingAs($userBiogas)->get(route('dashboard'))
             ->assertOk()
+            ->assertViewHas('selectedUnit', null)
+            ->assertSee('Biogas Plant Tandun');
+
+        // Saat memilih unit Biogas spesifik, siaran liveview ditampilkan
+        $this->actingAs($userBiogas)->get(route('dashboard', ['unit' => $unitBiogas1->id]))
+            ->assertOk()
             ->assertViewHas('selectedUnit', fn ($u) => $u && $u->id === $unitBiogas1->id)
             ->assertSee('Biogas Plant Tandun')
             ->assertSee('startAllStreams();', false);
-    }
-
-    public function test_teknis_can_request_card_list_with_select_unit_param(): void
-    {
-        $group = TechnicalGroup::factory()->create(['nama' => 'PKS']);
-        TechnicalGroupUnitCategory::create(['technical_group_id' => $group->id, 'kategori' => 'pks']);
-        $user = User::factory()->withTechnicalGroup($group)->create();
-        Unit::factory()->create(['kategori' => 'pks', 'nama' => 'PKS Unit Satu']);
-        Unit::factory()->create(['kategori' => 'pks', 'nama' => 'PKS Unit Dua']);
-
-        $this->actingAs($user)
-            ->get(route('dashboard', ['select_unit' => 1]))
-            ->assertOk()
-            ->assertViewHas('selectedUnit', null)
-            ->assertSee('PKS Unit Satu')
-            ->assertSee('PKS Unit Dua');
     }
 }

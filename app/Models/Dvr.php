@@ -53,6 +53,15 @@ class Dvr extends Model
 
     public function getPlainPassword(): string
     {
-        return Crypt::decryptString($this->getAttributes()['password']);
+        $raw = $this->getAttributes()['password'] ?? '';
+        if ($raw === '') {
+            return '';
+        }
+
+        try {
+            return Crypt::decryptString($raw);
+        } catch (\Throwable) {
+            return (string) $raw;
+        }
     }
 }

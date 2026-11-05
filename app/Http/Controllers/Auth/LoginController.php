@@ -17,12 +17,26 @@ class LoginController extends Controller
 
     public function login(Request $request): RedirectResponse
     {
-        $credentials = $request->validate([
-            'email' => ['required', 'email'],
+        $request->validate([
+            'login' => ['required_without:email', 'string'],
+            'email' => ['required_without:login', 'string'],
             'password' => ['required', 'string'],
+        ], [
+            'login.required_without' => 'Email atau username wajib diisi.',
+            'email.required_without' => 'Email atau username wajib diisi.',
+            'password.required' => 'Password wajib diisi.',
         ]);
 
-        if (Auth::attempt($credentials, $request->boolean('remember'))) {
+        $loginInput = trim((string) ($request->input('login') ?? $request->input('email')));
+        $password = (string) $request->input('password');
+        $remember = $request->boolean('remember');
+
+        // Coba autentikasi menggunakan email, username, atau name
+        $authenticated = Auth::attempt(['email' => $loginInput, 'password' => $password], $remember)
+            || Auth::attempt(['username' => $loginInput, 'password' => $password], $remember)
+            || Auth::attempt(['name' => $loginInput, 'password' => $password], $remember);
+
+        if ($authenticated) {
             $request->session()->regenerate();
             $request->session()->put('just_logged_in', true);
 
@@ -30,8 +44,11 @@ class LoginController extends Controller
         }
 
         return back()
-            ->withErrors(['email' => 'Email atau password salah.'])
-            ->onlyInput('email');
+            ->withErrors([
+                'email' => 'Email/Username atau password salah.',
+                'login' => 'Email/Username atau password salah.',
+            ])
+            ->onlyInput('email', 'login');
     }
 
     public function logout(Request $request): RedirectResponse

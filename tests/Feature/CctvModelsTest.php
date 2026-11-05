@@ -47,11 +47,11 @@ class CctvModelsTest extends TestCase
         $dvrA = Dvr::factory()->create();
         $dvrB = Dvr::factory()->create();
 
-        Camera::factory()->for($dvrA, 'dvr')->forChannel(3)->create();
-        Camera::factory()->for($dvrB, 'dvr')->forChannel(3)->create();
+        $camA = Camera::factory()->for($dvrA, 'dvr')->forChannel(3)->create();
+        $camB = Camera::factory()->for($dvrB, 'dvr')->forChannel(3)->create();
 
-        $this->assertSame(3, $dvrA->cameras()->findOrFail(1)->channel);
-        $this->assertSame(3, $dvrB->cameras()->findOrFail(2)->channel);
+        $this->assertSame(3, $dvrA->cameras()->findOrFail($camA->id)->channel);
+        $this->assertSame(3, $dvrB->cameras()->findOrFail($camB->id)->channel);
     }
 
     public function test_channel_outside_one_to_sixteen_is_rejected(): void

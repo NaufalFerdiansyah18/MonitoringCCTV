@@ -1,18 +1,4 @@
 -- ========================================
--- SQL Manual untuk Sistem Monitoring CCTV
--- ========================================
--- Dibuat sesuai PRD.md bagian 6 (Skema Database)
--- Gunakan file ini jika ingin membuat tabel secara manual via HeidiSQL/phpMyAdmin
--- atau sebagai referensi struktur database
---
--- CATATAN: Laravel migration tetap menjadi sumber kebenaran utama.
--- File ini hanya untuk keperluan setup manual atau dokumentasi.
--- ========================================
-
--- Gunakan database yang sesuai
--- USE nama_database_anda;
-
--- ========================================
 -- 1. TECHNICAL GROUPS
 -- ========================================
 CREATE TABLE IF NOT EXISTS `technical_groups` (
