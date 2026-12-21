@@ -20,14 +20,10 @@
                 @if ($selectedUnit === null)
                     <span class="user-scope-pill">
                         @if (auth()->user()->isSuperadmin())
-                            <svg class="scope-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
-                            </svg>
                             Superadmin &bull; Seluruh Unit
+                        @elseif (auth()->user()->unit)
+                            Unit {{ auth()->user()->unit->nama }} &bull; PTPN IV Regional III
                         @else
-                            <svg class="scope-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
-                            </svg>
                             Bagian {{ auth()->user()->technicalGroup?->nama ? ucfirst(auth()->user()->technicalGroup->nama) : 'Teknis' }} &bull; PTPN IV Regional III
                         @endif
                     </span>
@@ -65,27 +61,32 @@
                     &larr; Ganti Unit
                 </a>
             @elseif ($selectedUnit)
-                <a href="{{ route('dashboard') }}" class="btn btn-secondary btn-sm">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline>
-                    </svg>
-                    &larr; Ganti Unit
-                </a>
+                @if ($units->count() > 1)
+                    <a href="{{ route('dashboard') }}" class="btn btn-secondary btn-sm">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline>
+                        </svg>
+                        &larr; Ganti Unit
+                    </a>
+                @endif
             @else
                 {{-- Quick Overview Stats Bar --}}
                 <div class="dash-summary-bar">
                     <div class="summary-chip" title="Total Unit yang dapat Anda akses">
+                        <span class="chip-dot dot-unit"></span>
                         <span class="chip-num">{{ $units->count() }}</span>
                         <span class="chip-label">Unit</span>
                     </div>
                     <div class="summary-sep"></div>
                     <div class="summary-chip" title="Total DVR aktif">
+                        <span class="chip-dot dot-dvr"></span>
                         <span class="chip-num">{{ $units->sum(fn ($u) => $u->dvrs->count()) }}</span>
                         <span class="chip-label">DVR</span>
                     </div>
                     <div class="summary-sep"></div>
                     <div class="summary-chip" title="Total Kamera CCTV terpasang">
-                        <span class="chip-num">{{ $units->sum(fn ($u) => $u->dvrs->sum(fn ($d) => $d->cameras->count())) }}</span>
+                        <span class="chip-dot dot-cam"></span>
+                        <span class="chip-num">{{ $units->sum(fn ($u) => $u->dvrs->sum(fn ($d) => $d->cameras_count ?? $d->cameras->count())) }}</span>
                         <span class="chip-label">Kamera</span>
                     </div>
                 </div>
@@ -142,29 +143,30 @@
             <div class="unit-grid" id="unit-cards-container">
                 @foreach ($units as $unit)
                     @php
-                        $camCount = $unit->dvrs->sum(fn ($dvr) => $dvr->cameras->count());
+                        $camCount = $unit->dvrs->sum(fn ($dvr) => $dvr->cameras_count ?? $dvr->cameras->count());
                         $dvrCount = $unit->dvrs->count();
                         $kat = strtolower($unit->kategori);
                     @endphp
-                    <a class="unit-card-link unit-card-item"
+                    <a class="unit-card-link unit-card-item cat-{{ $kat }}"
                        data-name="{{ strtolower($unit->nama) }}"
                        data-code="{{ strtolower($unit->kode) }}"
                        data-kategori="{{ $kat }}"
                        href="{{ route('dashboard', ['unit' => $unit->id]) }}">
                         <div class="unit-card-header">
                             <span class="unit-code-badge">{{ $unit->kode }}</span>
-                            <span class="badge badge-kategori badge-{{ $kat }}">{{ ucfirst($unit->kategori) }}</span>
+                            <span class="badge badge-kategori badge-{{ $kat }}">
+                                {{ ucfirst($unit->kategori) }}
+                            </span>
                         </div>
                         <div class="unit-card-name">{{ $unit->nama }}</div>
                         <div class="unit-card-meta">
-                            <span class="meta-item">
+                            <span class="meta-item meta-dvr">
                                 <svg class="meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <rect x="2" y="7" width="20" height="10" rx="2"/><path d="M8 7v10M16 7v10"/>
                                 </svg>
                                 {{ $dvrCount }} DVR
                             </span>
-                            <span class="meta-sep">&bull;</span>
-                            <span class="meta-item">
+                            <span class="meta-item meta-cam">
                                 <svg class="meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <path d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
                                 </svg>
@@ -189,6 +191,7 @@
         <div class="card lv-toolbar-card">
             <div class="lv-toolbar-row">
                 <div class="lv-toolbar-left">
+                    @if ($units->count() > 1)
                     <form method="GET" action="{{ route('dashboard') }}" class="lv-form-group">
                         <label for="unit" class="lv-label">Unit:</label>
                         <select id="unit" name="unit" class="lv-select" onchange="this.form.submit()">
@@ -200,6 +203,7 @@
                         </select>
                         <noscript><button class="btn btn-secondary btn-xs" type="submit">Pilih</button></noscript>
                     </form>
+                    @endif
 
                     <form method="GET" action="{{ route('dashboard') }}" class="lv-form-group">
                         <input type="hidden" name="unit" value="{{ $selectedUnit->id }}">
@@ -244,99 +248,45 @@
 
         <div id="lv-alert" class="alert alert-error" style="display:none;"></div>
 
-        {{-- Workstation 2-Column: Sidebar (Kamera) & Monitor (Video Grid) --}}
-        <div class="lv-workspace">
-            {{-- Left Panel: Camera List & DVRs --}}
-            <div class="lv-sidebar-panel">
-                <div class="lv-sidebar-header">
-                    <div style="display:flex; align-items:center; justify-content:space-between;">
-                        <div>
-                            <h3 style="font-size:14px; font-weight:700; margin:0; color:#111827;">Daftar Kamera</h3>
-                            <p style="font-size:11px; color:#6b7280; margin:2px 0 0;">Klik kamera untuk langsung mulai live streaming</p>
-                        </div>
-                        <span id="lv-channel-total" class="badge" style="background:#f3f4f6; color:#4b5563; font-weight:600;">
-                            {{ $selectedUnit->dvrs->sum(fn ($dvr) => $dvr->cameras->count()) }} total
-                        </span>
+        {{-- Bilah Informasi DVR & IP Public (Preserved & Prominent) --}}
+        @if ($selectedUnit && $selectedUnit->dvrs->isNotEmpty())
+            <div class="lv-dvr-banner-bar">
+                @foreach ($selectedUnit->dvrs as $dvr)
+                    <div class="lv-dvr-info-chip">
+                        <svg class="dvr-chip-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="2" y="7" width="20" height="10" rx="2"/><path d="M8 7v10M16 7v10"/>
+                        </svg>
+                        <span class="dvr-chip-name">{{ Str::startsWith($dvr->nama, 'DVR') ? $dvr->nama : 'DVR '.$dvr->nama }}</span>
+                        @if ($dvr->port_public || $dvr->port_local)
+                            <span class="dvr-chip-port">(Port {{ $dvr->ip_public ? $dvr->port_public : $dvr->port_local }})</span>
+                        @endif
+                        <span class="dvr-chip-sep">&bull;</span>
+                        <span class="dvr-chip-ip font-mono">{{ $dvr->ip_public ? 'Public: '.$dvr->ip_public : 'Local: '.$dvr->ip_local }}</span>
+                        <span class="dvr-chip-ch">{{ $dvr->cameras->count() }} ch</span>
                     </div>
-                </div>
-
-                @if ($selectedUnit->dvrs->isEmpty())
-                    <div class="card empty" style="padding:14px; font-size:13px;">Belum ada DVR pada unit ini.</div>
-                @else
-                    @foreach ($selectedUnit->dvrs as $dvr)
-                        <div class="card lv-dvr-card">
-                            <div class="lv-dvr-title">
-                                <div>
-                                    <strong style="font-size:13px; color:#111827;">DVR {{ $dvr->nama }}</strong>
-                                    <div style="font-size:11px; color:#9ca3af; margin-top:1px;">
-                                        {{ $dvr->ip_public ? 'Public: '.$dvr->ip_public : 'Local: '.$dvr->ip_local }}
-                                    </div>
-                                </div>
-                                <span class="badge" style="font-size:11px; background:#f3f4f6; color:#4b5563;">
-                                    {{ $dvr->cameras->count() }} ch
-                                </span>
-                            </div>
-
-                            @if ($dvr->cameras->isEmpty())
-                                <p style="color:#9ca3af; font-size:12px; margin:8px 0 0;">Belum ada kamera pada DVR ini.</p>
-                            @else
-                                <div class="lv-cameras">
-                                    @foreach ($dvr->cameras as $camera)
-                                        <div class="lv-cam-box">
-                                            <div class="lv-cam-card"
-                                                 data-camera-id="{{ $camera->id }}"
-                                                 data-channel="{{ $camera->channel }}"
-                                                 data-name="{{ $camera->nama_lokasi }}"
-                                                 data-dvr="{{ $dvr->nama }}"
-                                                 data-public="{{ $dvr->ip_public ? '1' : '0' }}"
-                                                 tabindex="0"
-                                                 role="button"
-                                                 title="Klik untuk langsung memutar siaran kamera ini">
-                                                <div class="lv-cam-card-left">
-                                                    <div class="lv-cam-play-btn" title="Status Pemutaran">
-                                                        <svg class="lv-icon-idle-play" width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
-                                                            <path d="M8 5v14l11-7z"/>
-                                                        </svg>
-                                                        <span class="lv-pulse-beacon" style="display:none;"></span>
-                                                    </div>
-                                                    <div class="lv-cam-info-wrap">
-                                                        <span class="lv-cam-title">CH {{ $camera->channel }} — {{ $camera->nama_lokasi }}</span>
-                                                        <div class="lv-cam-meta-tags">
-                                                            <span class="lv-status-dot {{ $camera->is_online ? 'is-online' : 'is-offline' }}"
-                                                                  title="{{ $camera->is_online ? 'Online' : 'Offline' }}"></span>
-                                                            <span class="lv-cam-online-label">{{ $camera->is_online ? 'Online' : 'Offline' }}</span>
-                                                            @if ($camera->kategori)
-                                                                <span class="badge badge-kategori" style="font-size:10px; padding:1px 6px;">{{ $camera->kategori }}</span>
-                                                            @endif
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                                <div class="lv-cam-badge-state">
-                                                    <span class="lv-stream-pill">Putar</span>
-                                                </div>
-                                            </div>
-
-                                            @if ($camera->can_ptz)
-                                                <div class="lv-cam-subactions">
-                                                    <div class="lv-ptz">
-                                                        @foreach (['Up', 'Left', 'Right', 'Down', 'ZoomIn', 'ZoomOut', 'Stop'] as $code)
-                                                            <button class="ptz-send btn-xs" type="button"
-                                                                    data-url="{{ route('ptz.send', $camera) }}"
-                                                                    data-code="{{ $code }}">{{ $code === 'Stop' ? 'Stop' : $code }}</button>
-                                                        @endforeach
-                                                    </div>
-                                                </div>
-                                            @endif
-                                        </div>
-                                    @endforeach
-                                </div>
-                            @endif
-                        </div>
-                    @endforeach
-                @endif
+                @endforeach
             </div>
+        @endif
 
-            {{-- Right Panel: Surveillance Video Monitor --}}
+        {{-- Hidden Camera Metadata Container for Streaming Engine --}}
+        <div id="lv-camera-data" style="display:none;" aria-hidden="true">
+            @foreach ($selectedUnit->dvrs as $dvr)
+                @foreach ($dvr->cameras as $camera)
+                    <div class="lv-cam-card"
+                         data-camera-id="{{ $camera->id }}"
+                         data-channel="{{ $camera->channel }}"
+                         data-name="{{ $camera->nama_lokasi }}"
+                         data-dvr="{{ $dvr->nama }}"
+                         data-public="{{ $dvr->ip_public ? '1' : '0' }}">
+                        <span class="lv-stream-pill">Putar</span>
+                    </div>
+                @endforeach
+            @endforeach
+        </div>
+
+        {{-- Workstation Full-Width: Monitor Video Grid --}}
+        <div class="lv-workspace full-width">
+            {{-- Surveillance Video Monitor --}}
             <div class="lv-monitor-panel">
                 {{-- Placeholder when no stream is playing --}}
                 <div id="lv-empty-placeholder" class="lv-empty-monitor">
@@ -366,15 +316,36 @@
         /* Structured Dashboard Header */
         .dash-header {
             display: flex;
-            align-items: flex-start;
+            align-items: center;
             justify-content: space-between;
             gap: 20px;
             flex-wrap: wrap;
             margin-bottom: 20px;
+            padding: 18px 22px;
+            background: linear-gradient(135deg, #ffffff 0%, #f7fbf8 100%);
+            border: 1px solid #dce8e0;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(22, 128, 77, 0.04);
+            position: relative;
+            overflow: hidden;
+        }
+        .dash-header::before {
+            content: '';
+            position: absolute;
+            right: -25px;
+            bottom: -30px;
+            width: 140px;
+            height: 140px;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='%2316804d' stroke-width='1.5' stroke-opacity='0.08'%3E%3Cpath d='M50 95 C20 80, 5 50, 15 20 C35 15, 65 30, 85 15 C95 45, 80 80, 50 95 Z'/%3E%3Cpath d='M50 95 C45 60, 55 35, 85 15'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-size: contain;
+            pointer-events: none;
         }
         .dash-header-main {
             flex: 1;
             min-width: 280px;
+            position: relative;
+            z-index: 1;
         }
         .dash-header-title-row {
             display: flex;
@@ -385,33 +356,35 @@
         }
         .dash-title {
             margin: 0;
-            font-size: 20px;
-            font-weight: 700;
-            color: #0f172a;
+            font-size: 21px;
+            font-weight: 800;
+            color: #0f291e;
             line-height: 1.25;
+            letter-spacing: -0.01em;
         }
         .user-scope-pill {
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            padding: 3px 10px;
+            padding: 4px 12px;
             border-radius: 9999px;
             font-size: 11.5px;
-            font-weight: 600;
-            background: #f1f5f9;
-            color: #475569;
-            border: 1px solid #e2e8f0;
+            font-weight: 700;
+            background: #e8f5ee;
+            color: #16804d;
+            border: 1px solid #bbf7d0;
+            box-shadow: 0 1px 2px rgba(22, 128, 77, 0.08);
         }
         .scope-icon {
             width: 13px;
             height: 13px;
-            color: #64748b;
+            color: #16804d;
             flex-shrink: 0;
         }
         .dash-subtitle {
             margin: 0;
             font-size: 13px;
-            color: #64748b;
+            color: #526b5f;
             line-height: 1.5;
         }
         .dash-header-actions {
@@ -419,35 +392,59 @@
             align-items: center;
             gap: 8px;
             flex-shrink: 0;
+            position: relative;
+            z-index: 1;
         }
         .dash-summary-bar {
             display: inline-flex;
             align-items: center;
             background: #ffffff;
             border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            padding: 7px 14px;
-            gap: 14px;
-            box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+            border-radius: 10px;
+            padding: 8px 16px;
+            gap: 16px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.03);
         }
         .summary-chip {
             display: flex;
-            align-items: baseline;
-            gap: 5px;
+            align-items: center;
+            gap: 8px;
+        }
+        .chip-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .chip-dot.dot-unit {
+            background: #0284c7;
+            box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.2);
+        }
+        .chip-dot.dot-dvr {
+            background: #d97706;
+            box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.2);
+        }
+        .chip-dot.dot-cam {
+            background: #16a34a;
+            box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.2);
         }
         .chip-num {
-            font-size: 15px;
-            font-weight: 700;
-            color: #0f172a;
+            font-size: 16px;
+            font-weight: 800;
+            color: #0f291e;
+            background: #f8fafc;
+            padding: 2px 8px;
+            border-radius: 6px;
+            border: 1px solid #e2e8f0;
         }
         .chip-label {
             font-size: 12px;
-            font-weight: 500;
+            font-weight: 600;
             color: #64748b;
         }
         .summary-sep {
             width: 1px;
-            height: 16px;
+            height: 22px;
             background: #e2e8f0;
         }
 
@@ -458,117 +455,131 @@
             justify-content: space-between;
             gap: 12px;
             flex-wrap: wrap;
-            margin-bottom: 16px;
+            margin-bottom: 20px;
             background: #ffffff;
             border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            padding: 10px 14px;
+            border-radius: 12px;
+            padding: 12px 18px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
         }
         .unit-filter-left {
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 12px;
             flex-wrap: wrap;
             flex: 1;
         }
         .unit-search-box {
             position: relative;
-            min-width: 240px;
+            min-width: 250px;
             flex: 1;
-            max-width: 340px;
+            max-width: 360px;
         }
         .unit-search-icon {
             position: absolute;
-            left: 10px;
+            left: 11px;
             top: 50%;
             transform: translateY(-50%);
-            width: 15px;
-            height: 15px;
+            width: 16px;
+            height: 16px;
             color: #94a3b8;
             pointer-events: none;
         }
         .unit-search-box input {
             width: 100%;
-            padding: 7px 10px 7px 32px;
-            border: 1px solid #cbd5e1;
-            border-radius: 6px;
+            padding: 8px 12px 8px 36px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 8px;
             font-size: 13px;
             background: #f8fafc;
             outline: none;
-            transition: border-color 0.12s, background 0.12s;
+            transition: all 0.15s ease;
         }
         .unit-search-box input:focus {
             background: #ffffff;
-            border-color: #2563eb;
+            border-color: #16804d;
+            box-shadow: 0 0 0 3px rgba(22, 128, 77, 0.15);
         }
         .unit-cat-filter {
             display: inline-flex;
             gap: 4px;
             background: #f1f5f9;
-            padding: 2px;
-            border-radius: 6px;
+            padding: 3px;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
         }
         .unit-cat-pill {
             background: transparent;
             border: none;
-            padding: 4px 10px;
+            padding: 5px 12px;
             font-size: 12px;
             font-weight: 600;
             color: #64748b;
-            border-radius: 5px;
+            border-radius: 6px;
             cursor: pointer;
             transition: all 0.15s ease;
         }
         .unit-cat-pill:hover {
-            color: #0f172a;
+            color: #16804d;
+            background: rgba(255, 255, 255, 0.6);
         }
         .unit-cat-pill.active {
-            background: #ffffff;
-            color: #0f172a;
-            box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+            background: #16804d;
+            color: #ffffff;
+            box-shadow: 0 2px 4px rgba(22, 128, 77, 0.25);
         }
         .unit-single-cat-badge {
             display: inline-flex;
             align-items: center;
         }
         .unit-total-label {
-            font-size: 12px;
+            font-size: 12.5px;
             font-weight: 500;
             color: #64748b;
             white-space: nowrap;
         }
         .unit-total-label strong {
-            color: #0f172a;
+            color: #0f291e;
+            font-weight: 700;
         }
 
         .unit-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
-            gap: 14px;
+            gap: 16px;
         }
         .unit-card-link {
             background: #ffffff;
             border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            padding: 16px 18px;
+            border-radius: 12px;
+            padding: 16px 18px 14px;
             text-decoration: none;
             color: inherit;
             display: flex;
             flex-direction: column;
-            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 2px 4px rgba(15, 23, 42, 0.02);
+            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
         }
+        .unit-card-link.cat-kebun {
+            border-top: 3.5px solid #16a34a;
+        }
+        .unit-card-link.cat-pks {
+            border-top: 3.5px solid #d97706;
+        }
+        .unit-card-link.cat-biogas {
+            border-top: 3.5px solid #0d9488;
+        }
+        /* No background watermark logos */
+
         .unit-card-link:hover {
-            border-color: #2563eb;
-            box-shadow: 0 2px 8px rgba(37, 99, 235, 0.08);
+            transform: translateY(-3px);
+            border-color: #cbd5e1;
+            box-shadow: 0 12px 24px -4px rgba(15, 41, 30, 0.08), 0 4px 8px -2px rgba(15, 41, 30, 0.03);
         }
         .unit-card-link:hover .unit-card-name {
-            color: #2563eb;
-        }
-        .unit-card-link:hover .unit-card-footer {
-            color: #2563eb;
-        }
-        .unit-card-link:hover .arrow-icon {
-            transform: translateX(3px);
+            color: #16804d;
         }
         .unit-card-header {
             display: flex;
@@ -581,17 +592,43 @@
             font-family: var(--font-mono, monospace);
             font-size: 11px;
             font-weight: 700;
-            color: #475569;
+            color: #334155;
             background: #f1f5f9;
-            padding: 2px 6px;
-            border-radius: 4px;
+            padding: 3px 8px;
+            border-radius: 5px;
             border: 1px solid #e2e8f0;
+            letter-spacing: 0.02em;
+        }
+        .badge-cat-icon {
+            width: 12px;
+            height: 12px;
+            display: inline-block;
+            vertical-align: -1px;
+            margin-right: 3px;
+        }
+        .badge-kategori.badge-kebun {
+            background: #ecfdf5;
+            color: #15803d;
+            border: 1px solid #bbf7d0;
+            font-weight: 700;
+        }
+        .badge-kategori.badge-pks {
+            background: #fffbeb;
+            color: #b45309;
+            border: 1px solid #fde68a;
+            font-weight: 700;
+        }
+        .badge-kategori.badge-biogas {
+            background: #f0fdfa;
+            color: #0f766e;
+            border: 1px solid #99f6e4;
+            font-weight: 700;
         }
         .unit-card-name {
-            font-size: 14.5px;
+            font-size: 15px;
             font-weight: 700;
             color: #0f172a;
-            margin-bottom: 8px;
+            margin-bottom: 12px;
             line-height: 1.35;
             transition: color 0.15s ease;
         }
@@ -599,40 +636,68 @@
             display: flex;
             align-items: center;
             gap: 8px;
-            font-size: 12px;
-            color: #64748b;
-            margin-bottom: 12px;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
         }
         .meta-item {
             display: inline-flex;
             align-items: center;
             gap: 5px;
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-size: 11.5px;
+            font-weight: 600;
+        }
+        .meta-item.meta-dvr {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            color: #475569;
+        }
+        .meta-item.meta-cam {
+            background: #ecfdf5;
+            border: 1px solid #bbf7d0;
+            color: #166534;
         }
         .meta-icon {
-            width: 14px;
-            height: 14px;
-            color: #94a3b8;
+            width: 13px;
+            height: 13px;
             flex-shrink: 0;
         }
-        .meta-sep {
-            color: #cbd5e1;
+        .meta-dvr .meta-icon {
+            color: #64748b;
+        }
+        .meta-cam .meta-icon {
+            color: #16a34a;
         }
         .unit-card-footer {
             margin-top: auto;
-            padding-top: 10px;
-            border-top: 1px solid #f1f5f9;
+            padding: 7px 10px;
+            border-radius: 7px;
+            background: #f8fafc;
+            border: 1px solid #eef2f6;
             display: flex;
             align-items: center;
             justify-content: space-between;
             font-size: 11.5px;
             font-weight: 600;
-            color: #94a3b8;
-            transition: color 0.15s ease;
+            color: #64748b;
+            transition: all 0.18s ease;
         }
         .arrow-icon {
             width: 13px;
             height: 13px;
-            transition: transform 0.15s ease;
+            color: #94a3b8;
+            transition: transform 0.15s ease, color 0.15s ease;
+        }
+        .unit-card-link:hover .unit-card-footer {
+            background: #16804d;
+            border-color: #16804d;
+            color: #ffffff;
+            box-shadow: 0 2px 6px rgba(22, 128, 77, 0.25);
+        }
+        .unit-card-link:hover .arrow-icon {
+            color: #ffffff;
+            transform: translateX(3px);
         }
 
         /* Liveview Control Toolbar */
@@ -688,7 +753,7 @@
             transition: border-color 0.12s;
         }
         .lv-select:focus {
-            border-color: #2563eb;
+            border-color: #16804d;
         }
         .lv-active-badge {
             display: inline-flex;
@@ -713,17 +778,64 @@
             color: #991b1b;
         }
 
-        /* 2-Column Workstation Layout */
-        .lv-workspace {
-            display: grid;
-            grid-template-columns: 330px 1fr;
-            gap: 18px;
-            align-items: start;
+        /* DVR Banner Bar */
+        .lv-dvr-banner-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 14px;
         }
-        @media (max-width: 1024px) {
-            .lv-workspace {
-                grid-template-columns: 1fr;
-            }
+        .lv-dvr-info-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 8px 14px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+            font-size: 13px;
+            color: #334155;
+        }
+        .dvr-chip-icon {
+            color: #16804d;
+            flex-shrink: 0;
+        }
+        .dvr-chip-name {
+            font-weight: 700;
+            color: #0f172a;
+        }
+        .dvr-chip-port {
+            color: #64748b;
+            font-size: 12px;
+        }
+        .dvr-chip-sep {
+            color: #cbd5e1;
+        }
+        .dvr-chip-ip {
+            color: #1e293b;
+            font-weight: 600;
+            font-size: 12px;
+            background: #f1f5f9;
+            padding: 2px 7px;
+            border-radius: 4px;
+            border: 1px solid #e2e8f0;
+        }
+        .dvr-chip-ch {
+            background: #e8f5ee;
+            color: #16804d;
+            font-weight: 700;
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 9999px;
+            border: 1px solid #bbf7d0;
+        }
+
+        /* Workstation Layout (Full Width Monitor) */
+        .lv-workspace {
+            width: 100%;
+            display: block;
         }
 
         /* Left Panel */
@@ -785,7 +897,7 @@
             box-shadow: 0 2px 4px rgba(0,0,0,0.04);
         }
         .lv-cam-card:focus-visible {
-            outline: 2px solid #2563eb;
+            outline: 2px solid #16804d;
             outline-offset: 1px;
         }
         .lv-cam-card.is-streaming {
@@ -822,7 +934,7 @@
             transition: all .15s ease;
         }
         .lv-cam-card:hover .lv-cam-play-btn {
-            background: #2563eb;
+            background: #16804d;
             color: #fff;
         }
         .lv-cam-card.is-streaming .lv-cam-play-btn {
@@ -864,8 +976,8 @@
             transition: all .15s ease;
         }
         .lv-cam-card:hover .lv-stream-pill {
-            background: #dbeafe;
-            color: #1d4ed8;
+            background: #e8f5ee;
+            color: #16804d;
         }
         .lv-cam-card.is-streaming .lv-stream-pill {
             background: #dcfce7;
@@ -922,15 +1034,7 @@
             background: #f3f4f6;
             color: #111827;
         }
-        .lv-ptz {
-            display: flex;
-            gap: 3px;
-            margin-right: auto;
-        }
-        .ptz-send {
-            padding: 2px 6px;
-            font-size: 10px;
-        }
+
 
         /* Right Monitor Panel */
         .lv-monitor-panel {
@@ -1031,7 +1135,6 @@
             transition: background .12s;
         }
         .lv-cap .lv-cap-btn:hover { background: #475569; }
-        .lv-cap .lv-cap-stop:hover { background: #dc2626; border-color: #ef4444; }
 
         .lv-status {
             font-weight: 700;
@@ -1067,12 +1170,128 @@
                 grid-template-columns: repeat(2, minmax(0, 1fr));
             }
         }
+        @media (max-width: 768px) {
+            .dash-header {
+                padding: 14px 16px;
+                gap: 12px;
+                margin-bottom: 14px;
+            }
+            .dash-header::before {
+                display: none;
+            }
+            .dash-header-main {
+                min-width: 100%;
+            }
+            .dash-title {
+                font-size: 18px;
+            }
+            .dash-header-actions {
+                width: 100%;
+            }
+            .dash-summary-bar {
+                width: 100%;
+                justify-content: space-around;
+                padding: 8px 10px;
+                gap: 8px;
+            }
+            .summary-chip {
+                gap: 5px;
+            }
+            .chip-num {
+                font-size: 14px;
+                padding: 2px 6px;
+            }
+            .chip-label {
+                font-size: 11px;
+            }
+            .unit-filter-toolbar {
+                padding: 12px 14px;
+                gap: 10px;
+            }
+            .unit-filter-left {
+                flex-direction: column;
+                align-items: stretch;
+                width: 100%;
+                gap: 10px;
+            }
+            .unit-search-box {
+                min-width: 100%;
+                max-width: 100%;
+            }
+            .unit-cat-filter {
+                overflow-x: auto;
+                width: 100%;
+                white-space: nowrap;
+                -webkit-overflow-scrolling: touch;
+                display: flex;
+                padding-bottom: 3px;
+            }
+            .unit-cat-pill {
+                flex-shrink: 0;
+            }
+            .unit-filter-right {
+                width: 100%;
+                text-align: right;
+                font-size: 11.5px;
+            }
+            .unit-grid {
+                grid-template-columns: 1fr;
+                gap: 12px;
+            }
+            .lv-toolbar-card {
+                padding: 10px 12px;
+            }
+            .lv-toolbar-row {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 10px;
+            }
+            .lv-toolbar-left {
+                width: 100%;
+                justify-content: space-between;
+                gap: 8px;
+            }
+            .lv-toolbar-right {
+                width: 100%;
+                display: flex;
+                justify-content: space-between;
+                gap: 8px;
+            }
+            #lv-start-all, #lv-stop-all {
+                flex: 1;
+                justify-content: center;
+                min-height: 38px;
+            }
+            .lv-form-group {
+                flex: 1;
+            }
+            .lv-select {
+                width: 100%;
+            }
+            .lv-dvr-banner-bar {
+                flex-direction: column;
+                gap: 6px;
+            }
+            .lv-dvr-info-chip {
+                width: 100%;
+                font-size: 11.5px;
+                padding: 6px 10px;
+                flex-wrap: wrap;
+                justify-content: flex-start;
+            }
+        }
         @media (max-width: 640px) {
+            .lv-grid[data-cols="1"],
             .lv-grid[data-cols="2"],
             .lv-grid[data-cols="3"],
             .lv-grid[data-cols="4"],
-            .lv-grid[data-cols="5"] {
-                grid-template-columns: 1fr;
+            .lv-grid[data-cols="5"],
+            .lv-grid {
+                grid-template-columns: 1fr !important;
+                gap: 14px !important;
+            }
+            .lv-empty-monitor {
+                padding: 30px 16px;
             }
         }
     </style>
@@ -1092,6 +1311,7 @@
                 stop: @json(route('liveview.stop')),
                 stopAll: @json(route('liveview.stopAll')),
                 status: @json(route('liveview.status')),
+                heartbeat: @json(route('liveview.heartbeat')),
             };
             const DEFAULT_MODE = @json($mode);
             const UNIT_ID = @json($selectedUnit?->id);
@@ -1132,6 +1352,33 @@
             const startAllBtn = document.getElementById('lv-start-all');
             const stopAllBtn = document.getElementById('lv-stop-all');
             const quickStartBtn = document.getElementById('lv-quick-start');
+
+            // Optimisasi Cerdas untuk Layar HP (Mobile):
+            // Di layar smartphone, hanya 1-2 kamera yang terlihat sekaligus.
+            // Gunakan IntersectionObserver agar tile yang jauh di luar layar berhenti men-download segmen video,
+            // sehingga menghemat bandwidth internet dan mencegah server Windows overload saat 3+ device dibuka!
+            let mobileObserver = null;
+            if (window.innerWidth < 768 && 'IntersectionObserver' in window) {
+                mobileObserver = new IntersectionObserver(function (entries) {
+                    entries.forEach(function (entry) {
+                        const sKey = entry.target.dataset.streamKey;
+                        const st = state.streams[sKey];
+                        if (!st || !st.hls) return;
+                        if (entry.isIntersecting) {
+                            if (st.loaded) {
+                                st.hls.startLoad(-1);
+                            }
+                        } else {
+                            if (st.loaded) {
+                                st.hls.stopLoad();
+                            }
+                        }
+                    });
+                }, {
+                    rootMargin: '300px 0px 300px 0px',
+                    threshold: 0.01
+                });
+            }
 
             function showAlert(message) {
                 alertEl.textContent = message;
@@ -1312,67 +1559,111 @@
                 });
                 actionsDiv.appendChild(fsBtn);
 
-                const stopBtn = document.createElement('button');
-                stopBtn.className = 'lv-cap-btn lv-cap-stop';
-                stopBtn.type = 'button';
-                stopBtn.title = 'Hentikan stream kamera ini';
-                stopBtn.textContent = 'Stop';
-                actionsDiv.appendChild(stopBtn);
-
                 cap.appendChild(actionsDiv);
 
                 tile.appendChild(video);
                 tile.appendChild(cap);
                 gridEl.appendChild(tile);
 
+                tile.dataset.streamKey = streamKey;
+                if (mobileObserver) {
+                    mobileObserver.observe(tile);
+                }
+
                 const hls = new Hls({
                     liveSyncDurationCount: 3,
-                    maxLiveSyncPlaybackRate: 1.5,
-                    manifestLoadingMaxRetry: 10,
-                    manifestLoadingRetryDelay: 2000,
-                    manifestLoadingTimeOut: 10000,
+                    liveMaxLatencyDurationCount: 6,
+                    maxBufferLength: 6,
+                    maxMaxBufferLength: 10,
+                    maxBufferSize: 4 * 1000 * 1000,
+                    backBufferLength: 0,
+                    enableWorker: true,
+                    lowLatencyMode: true,
+                    capLevelToPlayerSize: true,
+                    manifestLoadingMaxRetry: 6,
+                    manifestLoadingRetryDelay: 1500,
+                    manifestLoadingTimeOut: 12000,
+                    fragLoadingRetryDelay: 1500,
+                    fragLoadingMaxRetry: 6,
+                    fragLoadingTimeOut: 12000,
                 });
 
+                let networkErrorCount = 0;
                 hls.on(Hls.Events.ERROR, function (_e, data) {
                     if (data.fatal) {
                         switch (data.type) {
                             case Hls.ErrorTypes.NETWORK_ERROR:
-                                hls.startLoad();
+                                networkErrorCount++;
+                                if (networkErrorCount <= 2) {
+                                    hls.startLoad();
+                                } else {
+                                    networkErrorCount = 0;
+                                    reviveStream(streamKey);
+                                }
                                 break;
                             case Hls.ErrorTypes.MEDIA_ERROR:
                                 hls.recoverMediaError();
                                 break;
                             default:
                                 setStatus(streamKey, 'failed');
+                                resetCameraCard(cameraId);
                                 break;
                         }
                     }
                 });
-                video.addEventListener('loadeddata', function () {
+                video.addEventListener('playing', function () {
+                    networkErrorCount = 0;
+                    if (stream && stream.poller) {
+                        clearInterval(stream.poller);
+                        stream.poller = null;
+                    }
                     setStatus(streamKey, 'connected');
+                });
+                video.addEventListener('loadeddata', function () {
                     video.play().catch(function () {});
                 });
 
                 const stream = {
                     hls: hls,
+                    video: video,
                     tile: tile,
                     statusEl: statusEl,
                     poller: null,
+                    retryTimer: null,
                     loaded: false,
+                    reviving: false,
+                    reviveCount: 0,
                     cameraId: cameraId,
+                    cameraData: cameraData,
+                    startLoad: null,
+                    restartPolling: null,
+                    onHandshakeDone: null,
                 };
                 state.streams[streamKey] = stream;
                 updateGridCols();
 
-                const startLoad = function () {
+                const notifyHandshakeDone = function () {
+                    if (typeof stream.onHandshakeDone === 'function') {
+                        const cb = stream.onHandshakeDone;
+                        stream.onHandshakeDone = null;
+                        cb();
+                    }
+                };
+
+                const startLoad = function (forceReload) {
                     const current = state.streams[streamKey];
-                    if (!current || current.loaded) return;
+                    if (!current) return;
+                    if (current.loaded && !forceReload) return;
                     current.loaded = true;
                     const src = '/hls/' + encodeURIComponent(streamKey) + '/index.m3u8';
                     if (Hls.isSupported()) {
                         hls.loadSource(src);
                         hls.attachMedia(video);
                         hls.on(Hls.Events.MANIFEST_PARSED, function () {
+                            if (stream && stream.poller) {
+                                clearInterval(stream.poller);
+                                stream.poller = null;
+                            }
                             video.play().catch(function () {});
                         });
                     } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
@@ -1380,17 +1671,90 @@
                         video.play().catch(function () {});
                     }
                 };
+                stream.startLoad = startLoad;
 
+                let pollAttempts = 0;
+                let autoRetries = 0;
+                const maxPollAttempts = 12;
+                const maxAutoRetries = 2;
                 const poll = function () {
                     if (!state.streams[streamKey]) return;
+                    pollAttempts++;
+                    if (pollAttempts > maxPollAttempts) {
+                        if (stream.poller) {
+                            clearInterval(stream.poller);
+                            stream.poller = null;
+                        }
+                        notifyHandshakeDone();
+                        return;
+                    }
                     fetch(URLS.status + '?stream_key=' + encodeURIComponent(streamKey), { headers: headers })
                         .then(function (r) { return r.json(); })
                         .then(function (data) {
-                            setStatus(streamKey, data.status);
+                            if (!state.streams[streamKey]) return;
                             if (data.status === 'connected') {
-                                startLoad();
+                                if (stream.poller) {
+                                    clearInterval(stream.poller);
+                                    stream.poller = null;
+                                }
+                                stream.reviving = false;
+                                stream.reviveCount = 0;
+                                setStatus(streamKey, 'connected');
+                                startLoad(stream.loaded);
+                                notifyHandshakeDone();
                             }
                             if (data.status === 'failed') {
+                                if (stream.poller) {
+                                    clearInterval(stream.poller);
+                                    stream.poller = null;
+                                }
+                                // Jika gagal karena antrean DVR padat saat refresh, coba sambungkan ulang bertahap (jitter acak)
+                                if (autoRetries < maxAutoRetries) {
+                                    autoRetries++;
+                                    stream.statusEl.textContent = 'ulang (' + autoRetries + ')';
+                                    stream.statusEl.className = 'lv-status lv-status-starting';
+                                    const jitterDelay = 2000 + Math.floor(Math.random() * 3500);
+                                    stream.retryTimer = setTimeout(function () {
+                                        if (!state.streams[streamKey]) return;
+                                        fetch(URLS.start, {
+                                            method: 'POST',
+                                            headers: headers,
+                                            body: JSON.stringify({ camera_id: cameraId, mode: state.mode }),
+                                        })
+                                            .then(function (r) { return r.json(); })
+                                            .then(function (res) {
+                                                if (!state.streams[streamKey]) return;
+                                                if (!res.ok) {
+                                                    setStatus(streamKey, 'failed');
+                                                    resetCameraCard(cameraId);
+                                                    notifyHandshakeDone();
+                                                    showAlert(res.error || ('Stream CH ' + cameraData.channel + ' — ' + cameraData.name + ' gagal terhubung.'));
+                                                    return;
+                                                }
+                                                if (res.alreadyRunning) {
+                                                    setStatus(streamKey, 'connected');
+                                                    startLoad(stream.loaded);
+                                                    notifyHandshakeDone();
+                                                } else {
+                                                    pollAttempts = 0;
+                                                    stream.poller = setInterval(poll, 2200);
+                                                    setTimeout(poll, 1500);
+                                                }
+                                            })
+                                            .catch(function () {
+                                                if (!state.streams[streamKey]) return;
+                                                setStatus(streamKey, 'failed');
+                                                resetCameraCard(cameraId);
+                                                notifyHandshakeDone();
+                                            });
+                                    }, jitterDelay);
+                                    return;
+                                }
+
+                                stream.reviving = false;
+                                setStatus(streamKey, 'failed');
+                                resetCameraCard(cameraId);
+                                notifyHandshakeDone();
                                 let msg = 'Stream CH ' + cameraData.channel + ' — ' + cameraData.name + ' gagal terhubung.';
                                 if (state.mode === 'local') {
                                     msg += '\nTip: Jika Anda berada di luar jaringan lokal DVR kebun, coba ubah Mode ke "Public" pada pilihan di atas.';
@@ -1403,18 +1767,36 @@
                         })
                         .catch(function () {});
                 };
-                stream.poller = setInterval(poll, 3000);
-                poll();
+                stream.restartPolling = function () {
+                    if (stream.poller) {
+                        clearInterval(stream.poller);
+                        stream.poller = null;
+                    }
+                    pollAttempts = 0;
+                    autoRetries = 0;
+                    stream.poller = setInterval(poll, 2200);
+                    setTimeout(poll, 1200);
+                };
 
-                stopBtn.addEventListener('click', function () {
-                    stopStream(streamKey);
-                });
+                if (cameraData.alreadyRunning) {
+                    setStatus(streamKey, 'connected');
+                    setTimeout(function () { startLoad(false); }, 80);
+                    notifyHandshakeDone();
+                } else {
+                    stream.poller = setInterval(poll, 2200);
+                    setTimeout(poll, 1200);
+                }
             }
 
             function stopStream(streamKey) {
                 const stream = state.streams[streamKey];
                 if (stream && stream.poller) {
                     clearInterval(stream.poller);
+                    stream.poller = null;
+                }
+                if (stream && stream.retryTimer) {
+                    clearTimeout(stream.retryTimer);
+                    stream.retryTimer = null;
                 }
                 fetch(URLS.stop, {
                     method: 'POST',
@@ -1423,11 +1805,29 @@
                 }).catch(function () {});
 
                 if (stream) {
+                    if (mobileObserver && stream.tile) {
+                        try { mobileObserver.unobserve(stream.tile); } catch (e) {}
+                    }
                     if (stream.cameraId) {
                         resetCameraCard(stream.cameraId);
                     }
-                    stream.hls.destroy();
-                    stream.tile.remove();
+                    if (stream.tile) {
+                        const vid = stream.tile.querySelector('video');
+                        if (vid) {
+                            vid.pause();
+                            vid.removeAttribute('src');
+                            try { vid.load(); } catch (e) {}
+                        }
+                    }
+                    if (stream.hls) {
+                        try {
+                            stream.hls.stopLoad();
+                            stream.hls.destroy();
+                        } catch (e) {}
+                    }
+                    if (stream.tile && stream.tile.parentNode) {
+                        stream.tile.remove();
+                    }
                     delete state.streams[streamKey];
                     updateGridCols();
                 }
@@ -1435,21 +1835,156 @@
                 saveActiveStreamingState();
             }
 
+            let rowQueueTimeouts = [];
+
+            function reviveStream(streamKey) {
+                const stream = state.streams[streamKey];
+                if (!stream || stream.reviving || stream.poller) return;
+                if (stream.reviveCount >= 3) return;
+
+                stream.reviving = true;
+                stream.reviveCount++;
+                setStatus(streamKey, 'starting');
+                stream.statusEl.textContent = 'pulihkan (' + stream.reviveCount + ')';
+
+                fetch(URLS.start, {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify({ camera_id: stream.cameraId, mode: state.mode }),
+                })
+                    .then(function (r) { return r.json(); })
+                    .then(function (res) {
+                        const current = state.streams[streamKey];
+                        if (!current) return;
+                        if (!res.ok) {
+                            current.reviving = false;
+                            setStatus(streamKey, 'failed');
+                            resetCameraCard(current.cameraId);
+                            return;
+                        }
+                        if (res.alreadyRunning) {
+                            current.reviving = false;
+                            setStatus(streamKey, 'connected');
+                            if (current.startLoad) current.startLoad(true);
+                        } else if (current.restartPolling) {
+                            current.restartPolling();
+                        }
+                    })
+                    .catch(function () {
+                        const current = state.streams[streamKey];
+                        if (current) current.reviving = false;
+                    });
+            }
+
+            // Heartbeat gabungan 1x tiap 30 detik agar stream yang sedang ditonton tidak dimatikan oleh timeout viewer
+            // dan otomatis memulihkan stream yang putus di tengah jalan akibat reset DVR.
+            let heartbeatTimer = setInterval(function () {
+                const keys = Object.keys(state.streams);
+                if (keys.length === 0 || !URLS.heartbeat) return;
+
+                fetch(URLS.heartbeat, {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify({ stream_keys: keys }),
+                })
+                    .then(function (r) { return r.ok ? r.json() : null; })
+                    .then(function (data) {
+                        if (!data || !Array.isArray(data.dead)) return;
+                        data.dead.forEach(function (deadKey, idx) {
+                            const st = state.streams[deadKey];
+                            if (st && !st.poller && !st.retryTimer && !st.reviving && st.reviveCount < 3) {
+                                setTimeout(function () {
+                                    reviveStream(deadKey);
+                                }, idx * 900);
+                            }
+                        });
+                    })
+                    .catch(function () {});
+            }, 30000);
+
+            let startupQueueGeneration = 0;
+
+            function clearRowQueue() {
+                startupQueueGeneration++;
+                rowQueueTimeouts.forEach(t => clearTimeout(t));
+                rowQueueTimeouts = [];
+            }
+
+            async function startAllStreamsRowByRow() {
+                hideAlert();
+                clearRowQueue();
+                const myGen = startupQueueGeneration;
+
+                const cards = Array.from(document.querySelectorAll('.lv-cam-card:not(.lv-cam-disabled)'));
+                if (cards.length === 0) return;
+
+                // Antrean terukur (maks 2 handshake baru bersamaan) agar 1 DVR tidak kebanjiran koneksi RTSP serentak.
+                // Kamera yang sudah menyala di server (alreadyRunning) langsung tampil tanpa mengantre.
+                let index = 0;
+                const maxWorkers = 2;
+
+                async function worker() {
+                    while (index < cards.length && myGen === startupQueueGeneration) {
+                        const card = cards[index++];
+                        const cId = parseInt(card.dataset.cameraId, 10);
+                        const isRunning = Object.values(state.streams).some(s => s.cameraId === cId);
+                        if (isRunning || card.classList.contains('is-starting')) {
+                            continue;
+                        }
+
+                        const result = await startSingleStream(card);
+                        if (myGen !== startupQueueGeneration) break;
+
+                        // Jika DVR utama tidak merespon sama sekali, hentikan antrean supaya tidak membanjiri error
+                        if (result && result.dvrUnreachable) {
+                            clearRowQueue();
+                            document.querySelectorAll('.lv-cam-card.is-starting').forEach(function (c) {
+                                resetCameraCard(parseInt(c.dataset.cameraId, 10));
+                            });
+                            break;
+                        }
+
+                        if (result && !result.alreadyRunning && result.streamKey && state.streams[result.streamKey]) {
+                            await new Promise(function (resolve) {
+                                const st = state.streams[result.streamKey];
+                                if (!st) {
+                                    resolve();
+                                    return;
+                                }
+                                let settled = false;
+                                const finish = function () {
+                                    if (settled) return;
+                                    settled = true;
+                                    resolve();
+                                };
+                                st.onHandshakeDone = finish;
+                                // Batas tunggu per slot antrean 8 detik agar handshaking RTSP sempat selesai
+                                setTimeout(finish, 8000);
+                            });
+                            // Jeda ringan antar kamera agar DVR punya waktu napas
+                            await new Promise(r => setTimeout(r, 700));
+                        } else {
+                            await new Promise(r => setTimeout(r, 150));
+                        }
+                    }
+                }
+
+                const workers = [];
+                for (let w = 0; w < maxWorkers; w++) {
+                    workers.push(worker());
+                    await new Promise(r => setTimeout(r, 600));
+                }
+                await Promise.all(workers);
+            }
+
             function stopAllStreams() {
+                clearRowQueue();
                 Object.keys(state.streams).forEach(stopStream);
                 document.querySelectorAll('.lv-cam-card').forEach(function (card) {
                     const cId = parseInt(card.dataset.cameraId, 10);
                     resetCameraCard(cId);
                 });
                 updateActiveCountBadge();
-
-                // Bersihkan juga seluruh proses FFmpeg di server (termasuk proses yatim/orphan)
-                if (URLS.stopAll) {
-                    fetch(URLS.stopAll, {
-                        method: 'POST',
-                        headers: headers,
-                    }).catch(function () {});
-                }
             }
 
             async function startSingleStream(card) {
@@ -1489,7 +2024,7 @@
                     if (!data.ok) {
                         showAlert(data.error || 'Stream gagal dimulai.');
                         resetCameraCard(cameraId);
-                        return;
+                        return { ok: false, dvrUnreachable: !!data.dvr_unreachable };
                     }
 
                     setCameraCardStreaming(cameraId);
@@ -1498,28 +2033,15 @@
                         return;
                     }
 
-                    addTile({ channel, name, dvr }, data.streamKey, cameraId);
+                    addTile({ channel, name, dvr, alreadyRunning: !!data.alreadyRunning }, data.streamKey, cameraId);
                     updateActiveCountBadge();
                     saveActiveStreamingState();
+                    return { ok: true, streamKey: data.streamKey, alreadyRunning: !!data.alreadyRunning };
                 } catch (e) {
                     showAlert('Gagal terhubung ke server.');
                     resetCameraCard(cameraId);
+                    return { ok: false };
                 }
-            }
-
-            async function startAllStreams() {
-                hideAlert();
-                const cards = Array.from(document.querySelectorAll('.lv-cam-card:not(.lv-cam-disabled)'));
-
-                cards.forEach(function (card, index) {
-                    const cId = parseInt(card.dataset.cameraId, 10);
-                    const isRunning = Object.values(state.streams).some(s => s.cameraId === cId);
-                    if (!isRunning && !card.classList.contains('is-starting')) {
-                        setTimeout(function () {
-                            startSingleStream(card);
-                        }, index * 80);
-                    }
-                });
             }
 
             // Event Listeners untuk Interaksi Otomatis Kamera
@@ -1537,13 +2059,13 @@
 
             if (startAllBtn) {
                 startAllBtn.addEventListener('click', function () {
-                    startAllStreams();
+                    startAllStreamsRowByRow();
                 });
             }
 
             if (quickStartBtn) {
                 quickStartBtn.addEventListener('click', function () {
-                    startAllStreams();
+                    startAllStreamsRowByRow();
                 });
             }
 
@@ -1559,12 +2081,21 @@
             });
 
             function cleanupBeforeUnload() {
-                // 1. Hentikan pemutaran video di browser seketika agar CPU & memori langsung bebas
+                clearRowQueue();
+                if (heartbeatTimer) {
+                    clearInterval(heartbeatTimer);
+                    heartbeatTimer = null;
+                }
+
+                // Hentikan pemutaran video di browser client saat ini agar CPU & memori lokal bebas
                 Object.keys(state.streams).forEach(function (streamKey) {
                     const stream = state.streams[streamKey];
                     if (!stream) return;
                     if (stream.poller) {
                         clearInterval(stream.poller);
+                    }
+                    if (stream.retryTimer) {
+                        clearTimeout(stream.retryTimer);
                     }
                     try {
                         if (stream.hls) {
@@ -1583,18 +2114,8 @@
                     }
                 });
                 state.streams = {};
-
-                // 2. Kirim 1 sinyal stopAll via keepalive agar backend langsung mematikan proses FFmpeg kamera unit sebelumnya
-                if (URLS.stopAll) {
-                    try {
-                        fetch(URLS.stopAll, {
-                            method: 'POST',
-                            headers: headers,
-                            keepalive: true,
-                            body: JSON.stringify({}),
-                        }).catch(function () {});
-                    } catch (e) {}
-                }
+                // JANGAN panggil stopAll saat window unload / pagehide (misal saat HP diminimize atau tab ditutup)
+                // karena akan membunuh stream yang sedang ditonton oleh perangkat/pengguna lain!
             }
 
             window.addEventListener('beforeunload', cleanupBeforeUnload);
@@ -1615,53 +2136,18 @@
             applyModeVisibility();
             updateActiveCountBadge();
 
-            // Otomatis langsung putar SEMUA kamera saat unit dibuka tanpa harus klik tombol apapun
+            // Otomatis langsung putar bertahap BARIS PER BARIS (4 kamera per baris) saat halaman dibuka
+            // sehingga tetap otomatis tetapi sangat ringan dan komputer tidak lag
             setTimeout(function () {
-                startAllStreams();
-            }, 100);
+                startAllStreamsRowByRow();
+            }, 600);
         })();
     </script>
 @endpush
 
 @push('scripts')
     <script>
-        (function () {
-            const CSRF = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
-            const alertEl = document.getElementById('lv-alert');
-            if (!alertEl) {
-                return;
-            }
 
-            const headers = {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-                'X-CSRF-TOKEN': CSRF,
-            };
-
-            function show(message) {
-                alertEl.textContent = message;
-                alertEl.style.display = 'block';
-            }
-
-            document.querySelectorAll('.ptz-send').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    const code = btn.dataset.code;
-                    const action = code === 'Stop' ? 'stop' : 'start';
-                    fetch(btn.dataset.url, {
-                        method: 'POST',
-                        headers: headers,
-                        body: JSON.stringify({ action: action, code: code }),
-                    })
-                        .then(function (r) { return r.json(); })
-                        .then(function (data) {
-                            if (!data.ok) {
-                                show(data.error || 'Perintah PTZ gagal.');
-                            }
-                        })
-                        .catch(function () { show('Gagal terhubung ke server.'); });
-                });
-            });
-        })();
 
         // Filter and Search for Dashboard Units Overview
         let currentCategoryFilter = 'all';

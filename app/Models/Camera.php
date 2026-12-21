@@ -21,7 +21,6 @@ class Camera extends Model
         'channel',
         'nama_lokasi',
         'kategori',
-        'can_ptz',
         'is_online',
         'last_checked_at',
         'latency_ms',
@@ -31,7 +30,6 @@ class Camera extends Model
     {
         return [
             'channel' => 'integer',
-            'can_ptz' => 'boolean',
             'is_online' => 'boolean',
             'last_checked_at' => 'datetime',
             'latency_ms' => 'integer',
@@ -52,5 +50,10 @@ class Camera extends Model
     public function dvr(): BelongsTo
     {
         return $this->belongsTo(Dvr::class);
+    }
+
+    public function downtimes(): HasMany
+    {
+        return $this->hasMany(CameraDowntime::class);
     }
 }

@@ -51,9 +51,7 @@
                             </td>
                             <td>
                                 <strong style="color:var(--text-heading); font-weight:600;">{{ $camera->nama_lokasi }}</strong>
-                                @if ($camera->can_ptz)
-                                    <span class="badge" style="background:#e0f2fe; color:#0369a1; font-weight:600; font-size:10.5px; padding:2px 6px; margin-left:6px;" title="Kamera mendukung kontrol PTZ">PTZ</span>
-                                @endif
+
                             </td>
                             <td>
                                 @if ($camera->kategori)

@@ -11,22 +11,19 @@ class TechnicalGroupSeeder extends Seeder
     public function run(): void
     {
         $groups = [
-            'Tanaman' => ['kebun'],
             'Tekpol' => ['pks'],
+            'Tanaman' => ['kebun'],
+            'DPM' => ['kebun'],
             'PMO' => ['biogas'],
-            'tanaman' => ['kebun'],
-            'tekpol' => ['pks'],
-            'pmo' => ['biogas'],
-            'kebun' => ['kebun'],
-            'pks' => ['pks'],
-            'biogas' => ['biogas'],
         ];
 
         foreach ($groups as $nama => $kategoris) {
-            $group = TechnicalGroup::firstOrCreate(['nama' => $nama]);
+            $group = TechnicalGroup::updateOrCreate(['nama' => $nama]);
 
+            // Sync categories for this group
+            TechnicalGroupUnitCategory::where('technical_group_id', $group->id)->delete();
             foreach ($kategoris as $kategori) {
-                TechnicalGroupUnitCategory::firstOrCreate([
+                TechnicalGroupUnitCategory::create([
                     'technical_group_id' => $group->id,
                     'kategori' => $kategori,
                 ]);

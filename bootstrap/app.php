@@ -14,6 +14,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        $middleware->trustProxies(at: '*');
+
         $middleware->validateCsrfTokens(except: [
             'logout',
         ]);
@@ -23,11 +25,11 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        $exceptions->render(function (TokenMismatchException $e, Request $request) {
-            if ($request->is('logout') || $request->routeIs('logout')) {
-                return redirect()->route('login');
+        $exceptions->respond(function ($response, $e, Request $request) {
+            if ($response->getStatusCode() === 419) {
+                return redirect()->route('login')->with('warning', 'Sesi login Anda telah kedaluwarsa karena lama tidak ada aktivitas. Silakan masuk kembali.');
             }
 
-            return redirect()->route('login')->with('warning', 'Sesi Anda telah kedaluwarsa. Silakan masuk kembali.');
+            return $response;
         });
     })->create();

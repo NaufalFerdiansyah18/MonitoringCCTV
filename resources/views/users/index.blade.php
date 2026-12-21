@@ -73,7 +73,7 @@
                         <th>Nama Pengguna</th>
                         <th>Email</th>
                         <th style="width: 140px;">Role</th>
-                        <th>Grup Teknis Unit</th>
+                        <th>Grup Teknis / Unit Akses</th>
                         <th style="width: 160px; text-align: right;">Aksi</th>
                     </tr>
                 </thead>
@@ -103,8 +103,10 @@
                                 </span>
                             </td>
                             <td>
-                                @if ($user->technicalGroup?->nama)
-                                    <span class="counter-pill">{{ $user->technicalGroup->nama }}</span>
+                                @if ($user->unit)
+                                    <span class="counter-pill" style="background:#ecfdf5; color:#15803d; border-color:#bbf7d0;">Unit {{ $user->unit->nama }}</span>
+                                @elseif ($user->technicalGroup?->nama)
+                                    <span class="counter-pill">Bagian {{ $user->technicalGroup->nama }}</span>
                                 @else
                                     <span style="color:#94a3b8;">—</span>
                                 @endif

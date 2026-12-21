@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\Camera;
+use App\Models\Dvr;
+use Illuminate\Support\Collection;
 
 class RtspProber
 {
@@ -24,11 +26,79 @@ class RtspProber
      */
     public function probe(Camera $camera): array
     {
-        $mode = (string) config('cctv.mode', 'local');
-        if ($mode === 'public' && blank($camera->dvr->ip_public)) {
-            $mode = 'local';
+        $cmd = $this->buildCommand($camera);
+        if ($cmd === null) {
+            return ['online' => false, 'latency_ms' => null];
         }
 
+        $runner = $this->runner ?? $this->defaultRunner();
+        $started = hrtime(true);
+        $online = $runner($cmd);
+        $latency = (int) round((hrtime(true) - $started) / 1_000_000);
+
+        return ['online' => $online, 'latency_ms' => $latency];
+    }
+
+    /**
+     * Probe banyak kamera sekaligus dengan pre-check port TCP DVR dan batch paralel FFmpeg.
+     *
+     * @param  Collection<int, Camera>  $cameras
+     * @return array<int, array{online: bool, latency_ms: ?int}>
+     */
+    public function probeMany(Collection $cameras, int $concurrency = 4): array
+    {
+        if ($cameras->isEmpty()) {
+            return [];
+        }
+
+        // Bila runner di-stub pada unit test, jalankan lewat probe() standar
+        if ($this->runner !== null) {
+            $results = [];
+            foreach ($cameras as $camera) {
+                $results[$camera->id] = $this->probe($camera);
+            }
+
+            return $results;
+        }
+
+        $results = [];
+        $reachableByDvr = [];
+        $pending = [];
+
+        foreach ($cameras as $camera) {
+            $dvr = $camera->dvr;
+            $dvrId = $dvr->id;
+
+            if (! array_key_exists($dvrId, $reachableByDvr)) {
+                $reachableByDvr[$dvrId] = $this->isDvrReachable($dvr);
+            }
+
+            if (! $reachableByDvr[$dvrId]) {
+                $results[$camera->id] = ['online' => false, 'latency_ms' => null];
+                continue;
+            }
+
+            $cmd = $this->buildCommand($camera);
+            if ($cmd === null) {
+                $results[$camera->id] = ['online' => false, 'latency_ms' => null];
+                continue;
+            }
+
+            $pending[$camera->id] = $cmd;
+        }
+
+        foreach (array_chunk($pending, max(1, $concurrency), true) as $batch) {
+            foreach ($this->runParallelBatch($batch) as $cameraId => $res) {
+                $results[$cameraId] = $res;
+            }
+        }
+
+        return $results;
+    }
+
+    private function buildCommand(Camera $camera): ?array
+    {
+        $mode = $this->resolveModeForDvr($camera->dvr);
         $url = $this->rtspGenerator->generateForMode(
             $camera->dvr,
             $camera->channel,
@@ -37,16 +107,13 @@ class RtspProber
         );
 
         $ffmpeg = $this->resolveFfmpegPath();
-        if ($url === null) {
-            return ['online' => false, 'latency_ms' => null];
+        if ($url === null || ($ffmpeg === null && $this->runner === null)) {
+            return null;
         }
 
-        if ($ffmpeg === null && $this->runner === null) {
-            return ['online' => false, 'latency_ms' => null];
-        }
         $ffmpeg ??= (string) config('cctv.ffmpeg_path', 'ffmpeg');
 
-        $cmd = [
+        return [
             $ffmpeg,
             '-hide_banner', '-loglevel', 'error',
             '-rtsp_transport', 'tcp',
@@ -55,13 +122,97 @@ class RtspProber
             '-t', '1',
             '-f', 'null', '-',
         ];
+    }
 
-        $runner = $this->runner ?? $this->defaultRunner();
-        $started = hrtime(true);
-        $online = $runner($cmd);
-        $latency = (int) round((hrtime(true) - $started) / 1_000_000);
+    private function resolveModeForDvr(Dvr $dvr): string
+    {
+        $mode = (string) config('cctv.mode', 'local');
+        if ($mode === 'public' && blank($dvr->ip_public)) {
+            return 'local';
+        }
 
-        return ['online' => $online, 'latency_ms' => $latency];
+        return $mode;
+    }
+
+    private function isDvrReachable(Dvr $dvr): bool
+    {
+        $mode = $this->resolveModeForDvr($dvr);
+        $host = $mode === 'public' ? $dvr->ip_public : $dvr->ip_local;
+        $port = (int) ($mode === 'public' ? $dvr->port_public : $dvr->port_local);
+
+        if (blank($host) || $port <= 0) {
+            return false;
+        }
+
+        $fp = @fsockopen((string) $host, $port, $errno, $errstr, 2.5);
+        if (is_resource($fp)) {
+            fclose($fp);
+
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array<int, array<int, string>>  $commandsByCameraId
+     * @return array<int, array{online: bool, latency_ms: ?int}>
+     */
+    private function runParallelBatch(array $commandsByCameraId): array
+    {
+        $devNull = PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';
+        $descriptors = [
+            0 => ['file', $devNull, 'r'],
+            1 => ['file', $devNull, 'w'],
+            2 => ['file', $devNull, 'w'],
+        ];
+
+        $running = [];
+        $results = [];
+
+        foreach ($commandsByCameraId as $cameraId => $cmd) {
+            $started = hrtime(true);
+            $proc = @proc_open($cmd, $descriptors, $pipes);
+            if (! is_resource($proc)) {
+                $results[$cameraId] = ['online' => false, 'latency_ms' => null];
+                continue;
+            }
+
+            $running[$cameraId] = [
+                'proc' => $proc,
+                'started' => $started,
+                'deadline' => microtime(true) + 6.0,
+            ];
+        }
+
+        while (! empty($running)) {
+            $nowMicro = microtime(true);
+            foreach ($running as $cameraId => $entry) {
+                $status = proc_get_status($entry['proc']);
+                if (! $status['running']) {
+                    $latency = (int) round((hrtime(true) - $entry['started']) / 1_000_000);
+                    $online = ($status['exitcode'] === 0);
+                    proc_close($entry['proc']);
+                    $results[$cameraId] = ['online' => $online, 'latency_ms' => $latency];
+                    unset($running[$cameraId]);
+                    continue;
+                }
+
+                if ($nowMicro > $entry['deadline']) {
+                    proc_terminate($entry['proc']);
+                    proc_close($entry['proc']);
+                    $latency = (int) round((hrtime(true) - $entry['started']) / 1_000_000);
+                    $results[$cameraId] = ['online' => false, 'latency_ms' => $latency];
+                    unset($running[$cameraId]);
+                }
+            }
+
+            if (! empty($running)) {
+                usleep(150000);
+            }
+        }
+
+        return $results;
     }
 
     private function defaultRunner(): callable

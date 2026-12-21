@@ -4,9 +4,11 @@ namespace Database\Seeders;
 
 use App\Models\TechnicalGroup;
 use App\Models\TechnicalGroupUnitCategory;
+use App\Models\Unit;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class UserSeeder extends Seeder
 {
@@ -14,26 +16,32 @@ class UserSeeder extends Seeder
     {
         $password = Hash::make('password');
 
-        // Pastikan Grup Teknis utama per kategori unit tersedia
-        $grupPks = TechnicalGroup::firstOrCreate(['nama' => 'PKS']);
+        // 1. Pastikan Grup Teknis Utama tersedia
+        $grupTekpol = TechnicalGroup::updateOrCreate(['nama' => 'Tekpol']);
         TechnicalGroupUnitCategory::firstOrCreate([
-            'technical_group_id' => $grupPks->id,
+            'technical_group_id' => $grupTekpol->id,
             'kategori' => 'pks',
         ]);
 
-        $grupBiogas = TechnicalGroup::firstOrCreate(['nama' => 'Biogas']);
+        $grupTanaman = TechnicalGroup::updateOrCreate(['nama' => 'Tanaman']);
         TechnicalGroupUnitCategory::firstOrCreate([
-            'technical_group_id' => $grupBiogas->id,
-            'kategori' => 'biogas',
-        ]);
-
-        $grupKebun = TechnicalGroup::firstOrCreate(['nama' => 'Kebun']);
-        TechnicalGroupUnitCategory::firstOrCreate([
-            'technical_group_id' => $grupKebun->id,
+            'technical_group_id' => $grupTanaman->id,
             'kategori' => 'kebun',
         ]);
 
-        // 1. Superadmin (Akses Penuh ke Semua Unit dan Semua Menu Master Data)
+        $grupDpm = TechnicalGroup::updateOrCreate(['nama' => 'DPM']);
+        TechnicalGroupUnitCategory::firstOrCreate([
+            'technical_group_id' => $grupDpm->id,
+            'kategori' => 'kebun',
+        ]);
+
+        $grupPmo = TechnicalGroup::updateOrCreate(['nama' => 'PMO']);
+        TechnicalGroupUnitCategory::firstOrCreate([
+            'technical_group_id' => $grupPmo->id,
+            'kategori' => 'biogas',
+        ]);
+
+        // 2. Superadmin (Akses Penuh ke Seluruh Unit & Fitur Master Data)
         User::updateOrCreate(
             ['email' => 'superadmin@gmail.com'],
             [
@@ -42,53 +50,99 @@ class UserSeeder extends Seeder
                 'password' => $password,
                 'role' => User::ROLE_SUPERADMIN,
                 'technical_group_id' => null,
+                'unit_id' => null,
             ]
         );
 
-        // 2. Akun Unit PKS (1 akun untuk mengakses SEMUA unit PKS)
+        // 3. Akun Tingkat Bagian (Department Level)
+        // a. Tekpol -> Mengakses seluruh unit PKS
         User::updateOrCreate(
-            ['email' => 'pks@cctv.local'],
+            ['email' => 'tekpol@cctv.local'],
             [
-                'name' => 'Unit PKS',
-                'username' => 'pks',
+                'name' => 'Bagian Tekpol',
+                'username' => 'tekpol',
                 'password' => $password,
                 'role' => User::ROLE_TEKNIS,
-                'technical_group_id' => $grupPks->id,
+                'technical_group_id' => $grupTekpol->id,
+                'unit_id' => null,
             ]
         );
 
-        // 3. Akun Unit Biogas (1 akun untuk mengakses SEMUA unit Biogas)
+        // b. Tanaman -> Mengakses seluruh unit Kebun
         User::updateOrCreate(
-            ['email' => 'biogas@cctv.local'],
+            ['email' => 'tanaman@cctv.local'],
             [
-                'name' => 'Unit Biogas',
-                'username' => 'biogas',
+                'name' => 'Bagian Tanaman',
+                'username' => 'tanaman',
                 'password' => $password,
                 'role' => User::ROLE_TEKNIS,
-                'technical_group_id' => $grupBiogas->id,
+                'technical_group_id' => $grupTanaman->id,
+                'unit_id' => null,
             ]
         );
 
-        // 4. Akun Unit Kebun (1 akun untuk mengakses SEMUA unit Kebun)
+        // c. DPM -> Mengakses seluruh unit Kebun
         User::updateOrCreate(
-            ['email' => 'kebun@cctv.local'],
+            ['email' => 'dpm@cctv.local'],
             [
-                'name' => 'Unit Kebun',
-                'username' => 'kebun',
+                'name' => 'Bagian DPM',
+                'username' => 'dpm',
                 'password' => $password,
                 'role' => User::ROLE_TEKNIS,
-                'technical_group_id' => $grupKebun->id,
+                'technical_group_id' => $grupDpm->id,
+                'unit_id' => null,
             ]
         );
 
-        // Bersihkan akun-akun per unit yang berlebih jika ada
-        User::query()
-            ->where(function ($query) {
-                $query->where('email', 'like', 'user.kebun%')
-                    ->orWhere('email', 'like', 'user.pks%')
-                    ->orWhere('email', 'like', 'user.biogas%')
-                    ->orWhereIn('email', ['tanaman@cctv.local', 'tekpol@cctv.local', 'pmo@cctv.local', 'it@cctv.local']);
-            })
-            ->delete();
+        // d. PMO -> Mengakses seluruh unit Biogas
+        User::updateOrCreate(
+            ['email' => 'pmo@cctv.local'],
+            [
+                'name' => 'Bagian PMO',
+                'username' => 'pmo',
+                'password' => $password,
+                'role' => User::ROLE_TEKNIS,
+                'technical_group_id' => $grupPmo->id,
+                'unit_id' => null,
+            ]
+        );
+
+        // 4. Akun Khusus Per-Unit PKS (Unit-Specific Level)
+        // Setiap PKS memiliki akun tersendiri yang hanya mengakses unit PKS miliknya
+        $pksUnits = Unit::where('kategori', 'pks')->get();
+        foreach ($pksUnits as $unit) {
+            // Tentukan format username & email yang rapi berdasarkan nama / kode unit
+            $slug = Str::slug($unit->nama, '');
+            if (Str::contains($slug, 'tanjungmedan')) {
+                $username = 'pks.tanjungmedan';
+            } elseif (Str::contains($slug, 'seigaluh')) {
+                $username = 'pks.seigaluh';
+            } else {
+                // Contoh: PKS-03 -> pks.03
+                $codePart = Str::lower(str_replace('PKS-', '', $unit->kode));
+                $username = 'pks.' . $codePart;
+            }
+
+            $email = "{$username}@cctv.local";
+
+            User::updateOrCreate(
+                ['email' => $email],
+                [
+                    'name' => "Staf {$unit->nama}",
+                    'username' => $username,
+                    'password' => $password,
+                    'role' => User::ROLE_TEKNIS,
+                    'technical_group_id' => $grupTekpol->id,
+                    'unit_id' => $unit->id,
+                ]
+            );
+        }
+
+        // 5. Bersihkan akun generik lama yang sudah dipecah
+        User::whereIn('email', [
+            'pks@cctv.local',
+            'kebun@cctv.local',
+            'biogas@cctv.local',
+        ])->delete();
     }
 }

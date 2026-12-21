@@ -62,13 +62,7 @@
             @error('kategori') <div class="error-text">{{ $message }}</div> @enderror
         </div>
 
-        <div class="form-group" style="margin-top: 14px;">
-            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 500;">
-                <input type="checkbox" name="can_ptz" value="1" @checked(old('can_ptz', $camera->can_ptz)) style="width: 16px; height: 16px;">
-                <span>Kamera ini mendukung kontrol PTZ (Pan-Tilt-Zoom)</span>
-            </label>
-            <p class="form-hint" style="margin-left: 24px;">Jika dicentang, tombol navigasi kamera (Atas, Bawah, Kiri, Kanan, Zoom) akan tersedia di liveview.</p>
-        </div>
+
 
         <div class="actions" style="margin-top: 24px; padding-top: 16px; border-top: 1px solid #f1f5f9;">
             <button class="btn btn-primary" type="submit">

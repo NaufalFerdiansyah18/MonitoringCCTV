@@ -40,6 +40,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Mode Codec FFmpeg (Stream Mode)
+    |--------------------------------------------------------------------------
+    |
+    | 'copy'       : 0% CPU, ultra-cepat. Langsung remux H.264 RTSP ke HLS tanpa transcode.
+    |                Sangat direkomendasikan untuk 16+ kamera agar berjalan instan tanpa buffering.
+    | 'transcode'  : Re-encode H.264 (CPU tinggi, hanya jika format kamera non-standar).
+    |
+    */
+
+    'stream_mode' => env('CCTV_STREAM_MODE', 'transcode'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Batas Streaming Bersamaan
     |--------------------------------------------------------------------------
     |

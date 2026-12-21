@@ -162,17 +162,17 @@ class UnitSeeder extends Seeder
         $dvr = Dvr::updateOrCreate(
             ['unit_id' => $unit->id],
             [
-                'nama' => 'DVR PKS Tanjung Medan (Port 38003)',
-                'ip_local' => '118.97.163.51',
-                'port_local' => 38003,
-                'ip_public' => '118.97.163.51',
-                'port_public' => 38003,
+                'nama' => 'DVR PKS Tanjung Medan',
+                'ip_local' => '20.5.40.26',
+                'port_local' => 554,
+                'ip_public' => '20.5.40.26',
+                'port_public' => 554,
                 'username' => 'admin',
                 'password' => 'Xtend123',
             ]
         );
 
-        $dvr->update(['nama' => 'DVR PKS Tanjung Medan (Port 38003)']);
+        $dvr->update(['nama' => 'DVR PKS Tanjung Medan']);
 
         $cameraSpecs = [
             ['ch' => 1,  'lokasi' => 'PAGAR',         'kat' => 'GERBANG'],

@@ -21,6 +21,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https') {
+            \Illuminate\Support\Facades\URL::forceScheme('https');
+        }
+
         \Illuminate\Pagination\Paginator::defaultView('pagination.custom');
         \Illuminate\Pagination\Paginator::defaultSimpleView('pagination.custom');
 
@@ -29,10 +33,18 @@ class AppServiceProvider extends ServiceProvider
 
             $sidebarDvrs = $user
                 ? \App\Models\Dvr::query()
+                    ->select('id', 'unit_id', 'nama')
                     ->whereHas('unit', function ($query) use ($user) {
-                        $query->whereIn('kategori', $user->allowedUnitCategories()->all());
+                        if ($user->isSuperadmin()) {
+                            return;
+                        }
+                        if ($user->unit_id !== null) {
+                            $query->where('id', $user->unit_id);
+                        } else {
+                            $query->whereIn('kategori', $user->allowedUnitCategories()->all());
+                        }
                     })
-                    ->with('unit')
+                    ->with('unit:id,nama,kategori')
                     ->withCount('cameras')
                     ->orderBy('nama')
                     ->get()

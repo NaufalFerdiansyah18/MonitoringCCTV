@@ -4,8 +4,9 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CameraController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DvrController;
+use App\Http\Controllers\ImportController;
 use App\Http\Controllers\LiveviewController;
-use App\Http\Controllers\PtzController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\TechnicalGroupController;
 use App\Http\Controllers\UnitController;
 use App\Http\Controllers\UserController;
@@ -31,8 +32,13 @@ Route::middleware('auth')->group(function () {
     Route::post('/liveview/stop', [LiveviewController::class, 'stop'])->name('liveview.stop');
     Route::post('/liveview/stop-all', [LiveviewController::class, 'stopAll'])->name('liveview.stopAll');
     Route::get('/liveview/status', [LiveviewController::class, 'status'])->name('liveview.status');
+    Route::post('/liveview/heartbeat', [LiveviewController::class, 'heartbeat'])->name('liveview.heartbeat');
 
-    Route::post('/ptz/{camera}', [PtzController::class, 'send'])->name('ptz.send');
+    Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
+    Route::get('/reports/export', [ReportController::class, 'export'])->name('reports.export');
+    Route::post('/reports/reset', [ReportController::class, 'reset'])->name('reports.reset');
+    Route::patch('/reports/incidents/{downtime}/note', [ReportController::class, 'updateNote'])->name('reports.incidents.note');
+
 
     Route::middleware('role.superadmin')->prefix('admin')->name('admin.')->group(function () {
         Route::resource('users', UserController::class)->except(['show']);
@@ -40,5 +46,9 @@ Route::middleware('auth')->group(function () {
         Route::resource('units', UnitController::class)->except(['show']);
         Route::resource('dvrs', DvrController::class)->except(['show']);
         Route::resource('dvrs.cameras', CameraController::class)->except(['show']);
+
+        Route::get('import', [ImportController::class, 'index'])->name('import.index');
+        Route::post('import', [ImportController::class, 'store'])->name('import.store');
+        Route::get('import/template', [ImportController::class, 'template'])->name('import.template');
     });
 });

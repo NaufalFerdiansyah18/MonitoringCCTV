@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\TechnicalGroup;
+use App\Models\Unit;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,7 +15,7 @@ class UserController extends Controller
 {
     public function index(Request $request): View
     {
-        $query = User::with('technicalGroup');
+        $query = User::with(['technicalGroup', 'unit']);
 
         if ($request->filled('search')) {
             $search = trim($request->string('search'));
@@ -36,7 +37,10 @@ class UserController extends Controller
 
     public function create(): View
     {
-        return view('users.create', ['groups' => $this->groups()]);
+        return view('users.create', [
+            'groups' => $this->groups(),
+            'units' => $this->units(),
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -47,13 +51,17 @@ class UserController extends Controller
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')],
             'password' => ['required', 'string', 'min:6'],
             'role' => ['required', Rule::in([User::ROLE_SUPERADMIN, User::ROLE_TEKNIS])],
-            'technical_group_id' => ['nullable', 'exists:technical_groups,id', 'required_if:role,teknis'],
+            'technical_group_id' => ['nullable', 'exists:technical_groups,id'],
+            'unit_id' => ['nullable', 'exists:units,id'],
         ]);
 
         $data['username'] = filled($data['username'] ?? null) ? trim($data['username']) : null;
 
         if ($data['role'] === User::ROLE_SUPERADMIN) {
             $data['technical_group_id'] = null;
+            $data['unit_id'] = null;
+        } elseif (empty($data['technical_group_id']) && empty($data['unit_id'])) {
+            return back()->withInput()->withErrors(['technical_group_id' => 'Pilih salah satu: Grup Teknis (Bagian) atau Unit Khusus untuk staf teknis.']);
         }
 
         User::create($data);
@@ -67,6 +75,7 @@ class UserController extends Controller
         return view('users.edit', [
             'user' => $user,
             'groups' => $this->groups(),
+            'units' => $this->units(),
         ]);
     }
 
@@ -76,6 +85,7 @@ class UserController extends Controller
             $request->merge([
                 'role' => User::ROLE_SUPERADMIN,
                 'technical_group_id' => null,
+                'unit_id' => null,
             ]);
         }
 
@@ -85,7 +95,8 @@ class UserController extends Controller
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'password' => ['nullable', 'string', 'min:6'],
             'role' => ['required', Rule::in([User::ROLE_SUPERADMIN, User::ROLE_TEKNIS])],
-            'technical_group_id' => ['nullable', 'exists:technical_groups,id', 'required_if:role,teknis'],
+            'technical_group_id' => ['nullable', 'exists:technical_groups,id'],
+            'unit_id' => ['nullable', 'exists:units,id'],
         ]);
 
         $data['username'] = filled($data['username'] ?? null) ? trim($data['username']) : null;
@@ -93,10 +104,14 @@ class UserController extends Controller
         if ($user->is(Auth::user())) {
             $data['role'] = User::ROLE_SUPERADMIN;
             $data['technical_group_id'] = null;
+            $data['unit_id'] = null;
         }
 
         if ($data['role'] === User::ROLE_SUPERADMIN) {
             $data['technical_group_id'] = null;
+            $data['unit_id'] = null;
+        } elseif (empty($data['technical_group_id']) && empty($data['unit_id'])) {
+            return back()->withInput()->withErrors(['technical_group_id' => 'Pilih salah satu: Grup Teknis (Bagian) atau Unit Khusus untuk staf teknis.']);
         }
 
         $user->fill([
@@ -105,6 +120,7 @@ class UserController extends Controller
             'email' => $data['email'],
             'role' => $data['role'],
             'technical_group_id' => $data['technical_group_id'],
+            'unit_id' => $data['unit_id'],
         ]);
 
         if (! empty($data['password'])) {
@@ -132,5 +148,10 @@ class UserController extends Controller
     private function groups()
     {
         return TechnicalGroup::orderBy('nama')->get();
+    }
+
+    private function units()
+    {
+        return Unit::orderBy('kategori')->orderBy('nama')->get();
     }
 }

@@ -291,7 +291,7 @@ class LiveviewTest extends TestCase
             ->assertViewHas('selectedUnit', fn ($u) => $u && $u->id === $unitPks1->id)
             ->assertSee('PKS Sei Galuh')
             ->assertSee('Gerbang')
-            ->assertSee('startAllStreams();', false);
+            ->assertSee('startAllStreamsRowByRow();', false);
 
         // 2. Uji akun Biogas di dashboard (melihat overview kartu unit Biogas)
         $groupBiogas = TechnicalGroup::factory()->create(['nama' => 'Biogas']);
@@ -313,6 +313,53 @@ class LiveviewTest extends TestCase
             ->assertOk()
             ->assertViewHas('selectedUnit', fn ($u) => $u && $u->id === $unitBiogas1->id)
             ->assertSee('Biogas Plant Tandun')
-            ->assertSee('startAllStreams();', false);
+            ->assertSee('startAllStreamsRowByRow();', false);
+    }
+
+    public function test_heartbeat_reports_dead_streams_and_enforces_rbac(): void
+    {
+        $teknis = $this->kebunTeknis();
+        $kebun = Unit::factory()->create(['kategori' => 'kebun']);
+        $pks = Unit::factory()->create(['kategori' => 'pks']);
+        $kebunCam = $this->cameraOn($kebun);
+        $pksCam = $this->cameraOn($pks);
+
+        // Kamera di luar kategori teknis wajib ditolak (403)
+        $this->actingAs($teknis)
+            ->postJson(route('liveview.heartbeat'), ['stream_keys' => ['cam-'.$pksCam->id]])
+            ->assertForbidden();
+
+        // Kamera yang tidak aktif di server dikembalikan di daftar dead
+        $this->actingAs($teknis)
+            ->postJson(route('liveview.heartbeat'), ['stream_keys' => ['cam-'.$kebunCam->id]])
+            ->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'dead' => ['cam-'.$kebunCam->id],
+            ]);
+    }
+
+    public function test_status_returns_failed_immediately_when_startup_log_reports_error(): void
+    {
+        $manager = app(StreamManager::class);
+        $streamKey = 'cam-999992';
+        $pidsDir = storage_path('app'.DIRECTORY_SEPARATOR.'hls');
+        $pidFile = $pidsDir.DIRECTORY_SEPARATOR.$streamKey.'.pid';
+        $logFile = storage_path('logs').DIRECTORY_SEPARATOR.'cctv-'.$streamKey.'.log';
+
+        @mkdir($pidsDir, 0755, true);
+        @file_put_contents($pidFile, '0');
+        @file_put_contents(
+            $logFile,
+            "--- START 2026-12-17 08:20:00 ---\n"
+            ."Error opening input file rtsp://admin:pass@127.0.0.1:554/cam/realmonitor.\n"
+        );
+
+        try {
+            $this->assertSame('failed', $manager->status($streamKey));
+        } finally {
+            @unlink($pidFile);
+            @unlink($logFile);
+        }
     }
 }

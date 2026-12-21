@@ -30,6 +30,7 @@ class User extends Authenticatable
         'password',
         'role',
         'technical_group_id',
+        'unit_id',
     ];
 
     /**
@@ -61,15 +62,42 @@ class User extends Authenticatable
         return $this->belongsTo(TechnicalGroup::class, 'technical_group_id');
     }
 
+    public function unit(): BelongsTo
+    {
+        return $this->belongsTo(Unit::class, 'unit_id');
+    }
+
     public function isSuperadmin(): bool
     {
         return $this->role === self::ROLE_SUPERADMIN;
+    }
+
+    public function isUnitLevel(): bool
+    {
+        return ! $this->isSuperadmin() && $this->unit_id !== null;
+    }
+
+    public function allowedUnits(): Collection
+    {
+        if ($this->isSuperadmin()) {
+            return Unit::all();
+        }
+
+        if ($this->unit_id !== null) {
+            return $this->unit ? collect([$this->unit]) : collect();
+        }
+
+        return Unit::whereIn('kategori', $this->allowedUnitCategories()->all())->get();
     }
 
     public function allowedUnitCategories(): Collection
     {
         if ($this->isSuperadmin()) {
             return collect(Unit::KATEGORI);
+        }
+
+        if ($this->unit_id !== null) {
+            return $this->unit ? collect([$this->unit->kategori]) : collect();
         }
 
         return $this->technicalGroup?->allowedUnitCategories() ?? collect();
