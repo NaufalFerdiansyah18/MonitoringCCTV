@@ -107,24 +107,24 @@ class ReportService
             }
         }
 
-        // Ambil seluruh kejadian downtime yang beririsan dengan rentang [$from, $to]
-        $incidentsQuery = CameraDowntime::query()
+        // Ambil seluruh kejadian downtime pada rentang [$from, $to] untuk perhitungan Uptime yang akurat
+        $allIncidents = CameraDowntime::query()
             ->with(['camera', 'dvr', 'unit'])
             ->whereIn('camera_id', empty($cameraIds) ? [-1] : $cameraIds)
             ->where('started_at', '<=', $to)
             ->where(function ($q) use ($from) {
                 $q->whereNull('ended_at')->orWhere('ended_at', '>=', $from);
             })
-            ->orderByDesc('started_at');
+            ->orderByDesc('started_at')
+            ->get();
 
-        if (in_array($scope, [CameraDowntime::SCOPE_CAMERA, CameraDowntime::SCOPE_DVR], true)) {
-            $incidentsQuery->where('failure_scope', $scope);
-        }
+        // Filter Jenis Gangguan hanya menyaring tabel riwayat insiden agar nilai Uptime kamera tetap akurat
+        $incidents = in_array($scope, [CameraDowntime::SCOPE_CAMERA, CameraDowntime::SCOPE_DVR], true)
+            ? $allIncidents->where('failure_scope', $scope)->values()
+            : $allIncidents;
 
-        $incidents = $incidentsQuery->get();
-
-        // Kelompokkan insiden per kamera untuk statistik akurat
-        $incidentsByCamera = $incidents->groupBy('camera_id');
+        // Kelompokkan seluruh insiden per kamera untuk statistik kesiapan (Uptime)
+        $incidentsByCamera = $allIncidents->groupBy('camera_id');
 
         $camerasSummary = $cameras->map(function (Camera $camera) use ($incidentsByCamera, $from, $to, $effectiveNow, $monitoredSeconds) {
             /** @var Collection<int, CameraDowntime> $camIncidents */
@@ -138,7 +138,10 @@ class ReportService
                 $downtimeSeconds = min($downtimeSeconds, $monitoredSeconds);
             }
 
-            $uptimePercent = $monitoredSeconds > 0
+            $isChecked = $camera->last_checked_at !== null;
+            $hasCheckData = $isChecked || $camIncidents->isNotEmpty();
+
+            $uptimePercent = ($monitoredSeconds > 0 && $hasCheckData)
                 ? round(max(0, (($monitoredSeconds - $downtimeSeconds) / $monitoredSeconds) * 100), 2)
                 : null;
 
@@ -146,6 +149,7 @@ class ReportService
                 'camera' => $camera,
                 'dvr' => $camera->dvr,
                 'unit' => $camera->dvr->unit,
+                'is_checked' => $isChecked,
                 'is_online' => (bool) $camera->is_online,
                 'latency_ms' => $camera->latency_ms,
                 'incidents_count' => $camIncidents->count(),
@@ -161,7 +165,7 @@ class ReportService
 
         // Rekap per Unit
         $camerasByUnit = $camerasSummary->groupBy(fn ($row) => $row['unit']->id);
-        $incidentsByUnit = $incidents->groupBy('unit_id');
+        $incidentsByUnit = $allIncidents->groupBy('unit_id');
 
         $unitsToSummarize = $allowedUnits->whereIn('id', $targetUnitIds);
         $unitsSummary = $unitsToSummarize->map(function ($unit) use ($camerasByUnit, $incidentsByUnit, $monitoredSeconds) {
@@ -170,12 +174,16 @@ class ReportService
             $unitIncidents = $incidentsByUnit->get($unit->id, collect());
 
             $totalCams = $unitCamRows->count();
-            $onlineNow = $unitCamRows->where('is_online', true)->count();
-            $offlineNow = $totalCams - $onlineNow;
+            $checkedRows = $unitCamRows->where('is_checked', true);
+            $checkedCams = $checkedRows->count();
+            $onlineNow = $checkedRows->where('is_online', true)->count();
+            $offlineNow = $checkedRows->where('is_online', false)->count();
+            $uncheckedNow = $totalCams - $checkedCams;
             $downtimeSeconds = (int) $unitCamRows->sum('downtime_seconds');
             $unitMonitoredTotal = $monitoredSeconds * $totalCams;
+            $hasUnitCheckData = $checkedCams > 0 || $unitIncidents->isNotEmpty();
 
-            $uptimePercent = $unitMonitoredTotal > 0
+            $uptimePercent = ($unitMonitoredTotal > 0 && $hasUnitCheckData)
                 ? round(max(0, (($unitMonitoredTotal - $downtimeSeconds) / $unitMonitoredTotal) * 100), 2)
                 : null;
 
@@ -189,6 +197,7 @@ class ReportService
                 'total_cameras' => $totalCams,
                 'online_now' => $onlineNow,
                 'offline_now' => $offlineNow,
+                'unchecked_now' => $uncheckedNow,
                 'incidents_count' => $unitIncidents->count(),
                 'dvr_incidents' => $unitIncidents->where('failure_scope', CameraDowntime::SCOPE_DVR)->count(),
                 'camera_incidents' => $unitIncidents->where('failure_scope', CameraDowntime::SCOPE_CAMERA)->count(),
@@ -216,13 +225,16 @@ class ReportService
         });
 
         $totalCameras = $cameras->count();
-        $onlineNow = $cameras->where('is_online', true)->count();
-        $offlineNow = $totalCameras - $onlineNow;
+        $checkedCameras = $cameras->whereNotNull('last_checked_at');
+        $onlineNow = $checkedCameras->where('is_online', true)->count();
+        $offlineNow = $checkedCameras->where('is_online', false)->count();
+        $uncheckedNow = $totalCameras - $checkedCameras->count();
         $totalDowntimeSeconds = (int) $camerasSummary->sum('downtime_seconds');
         $avgDowntimePerCamera = $totalCameras > 0 ? (int) round($totalDowntimeSeconds / $totalCameras) : 0;
         $totalMonitoredAll = $monitoredSeconds * $totalCameras;
+        $hasOverallCheckData = $checkedCameras->isNotEmpty() || $allIncidents->isNotEmpty();
 
-        $overallUptime = $totalMonitoredAll > 0
+        $overallUptime = ($totalMonitoredAll > 0 && $hasOverallCheckData)
             ? round(max(0, (($totalMonitoredAll - $totalDowntimeSeconds) / $totalMonitoredAll) * 100), 2)
             : null;
 
@@ -238,10 +250,11 @@ class ReportService
                 'total_cameras' => $totalCameras,
                 'online_now' => $onlineNow,
                 'offline_now' => $offlineNow,
-                'total_incidents' => $incidents->count(),
-                'dvr_incidents' => $incidents->where('failure_scope', CameraDowntime::SCOPE_DVR)->count(),
-                'camera_incidents' => $incidents->where('failure_scope', CameraDowntime::SCOPE_CAMERA)->count(),
-                'ongoing_incidents' => $incidents->whereNull('ended_at')->count(),
+                'unchecked_now' => $uncheckedNow,
+                'total_incidents' => $allIncidents->count(),
+                'dvr_incidents' => $allIncidents->where('failure_scope', CameraDowntime::SCOPE_DVR)->count(),
+                'camera_incidents' => $allIncidents->where('failure_scope', CameraDowntime::SCOPE_CAMERA)->count(),
+                'ongoing_incidents' => $allIncidents->whereNull('ended_at')->count(),
                 'total_downtime_seconds' => $totalDowntimeSeconds,
                 'total_downtime_formatted' => CameraDowntime::formatDuration($totalDowntimeSeconds),
                 'avg_downtime_formatted' => CameraDowntime::formatDuration($avgDowntimePerCamera),

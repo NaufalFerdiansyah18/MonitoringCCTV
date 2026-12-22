@@ -243,4 +243,119 @@ class ReportTest extends TestCase
         $resLoc->assertOk()
             ->assertViewHas('camerasSummary', fn ($rows) => $rows->count() === 1 && $rows->first()['camera']->id === $camPks1->id);
     }
+
+    public function test_unchecked_units_do_not_show_fake_100_percent_uptime_or_mati_count(): void
+    {
+        $checkedUnit = Unit::factory()->create(['kategori' => 'pks', 'nama' => 'PKS Checked']);
+        $uncheckedUnit = Unit::factory()->create(['kategori' => 'pks', 'nama' => 'PKS Unchecked']);
+
+        $checkedDvr = Dvr::factory()->for($checkedUnit, 'unit')->create();
+        $uncheckedDvr = Dvr::factory()->for($uncheckedUnit, 'unit')->create();
+
+        Camera::factory()->for($checkedDvr, 'dvr')->forChannel(1)->create([
+            'is_online' => true,
+            'last_checked_at' => now(),
+            'latency_ms' => 120,
+        ]);
+
+        Camera::factory()->for($uncheckedDvr, 'dvr')->forChannel(1)->create([
+            'is_online' => false,
+            'last_checked_at' => null,
+            'latency_ms' => null,
+        ]);
+
+        CameraMonitorRun::create([
+            'checked_at' => now()->subMinutes(5),
+            'interval_seconds' => 300,
+            'total_cameras' => 1,
+            'online_cameras' => 1,
+            'offline_cameras' => 0,
+            'avg_latency_ms' => 120,
+        ]);
+
+        $superadmin = User::factory()->superadmin()->create();
+        $res = $this->actingAs($superadmin)->get(route('reports.index'));
+
+        $res->assertOk()
+            ->assertSee('display: block;', false)
+            ->assertSee('1 Belum dicek')
+            ->assertSee('Belum Ada Data')
+            ->assertViewHas('unitsSummary', function ($units) use ($checkedUnit, $uncheckedUnit) {
+                $checkedRow = $units->firstWhere('unit.id', $checkedUnit->id);
+                $uncheckedRow = $units->firstWhere('unit.id', $uncheckedUnit->id);
+
+                return $checkedRow !== null
+                    && $checkedRow['uptime_percent'] === 100.0
+                    && $checkedRow['online_now'] === 1
+                    && $uncheckedRow !== null
+                    && $uncheckedRow['uptime_percent'] === null
+                    && $uncheckedRow['offline_now'] === 0
+                    && $uncheckedRow['unchecked_now'] === 1;
+            });
+    }
+
+    public function test_scope_filter_filters_incident_timeline_without_hiding_dvr_downtime_from_uptime(): void
+    {
+        $unitCam = Unit::factory()->create(['kategori' => 'pks', 'nama' => 'PKS 10']);
+        $unitDvr = Unit::factory()->create(['kategori' => 'pks', 'nama' => 'PKS Tanjung Medan']);
+
+        $dvrCam = Dvr::factory()->for($unitCam, 'unit')->create();
+        $dvrOut = Dvr::factory()->for($unitDvr, 'unit')->create();
+
+        $camOnline = Camera::factory()->for($dvrCam, 'dvr')->forChannel(1)->create([
+            'is_online' => true,
+            'last_checked_at' => now(),
+        ]);
+        $camBroken = Camera::factory()->for($dvrCam, 'dvr')->forChannel(2)->create([
+            'is_online' => false,
+            'last_checked_at' => now(),
+        ]);
+        $camDvrDown = Camera::factory()->for($dvrOut, 'dvr')->forChannel(1)->create([
+            'is_online' => false,
+            'last_checked_at' => now(),
+        ]);
+
+        CameraMonitorRun::create([
+            'checked_at' => now()->subMinutes(5),
+            'interval_seconds' => 300,
+            'total_cameras' => 3,
+            'online_cameras' => 1,
+            'offline_cameras' => 2,
+        ]);
+
+        CameraDowntime::create([
+            'camera_id' => $camBroken->id,
+            'dvr_id' => $dvrCam->id,
+            'unit_id' => $unitCam->id,
+            'started_at' => now()->subMinutes(5),
+            'ended_at' => null,
+            'duration_seconds' => 300,
+            'failure_scope' => CameraDowntime::SCOPE_CAMERA,
+        ]);
+
+        CameraDowntime::create([
+            'camera_id' => $camDvrDown->id,
+            'dvr_id' => $dvrOut->id,
+            'unit_id' => $unitDvr->id,
+            'started_at' => now()->subMinutes(5),
+            'ended_at' => null,
+            'duration_seconds' => 300,
+            'failure_scope' => CameraDowntime::SCOPE_DVR,
+        ]);
+
+        $superadmin = User::factory()->superadmin()->create();
+        $res = $this->actingAs($superadmin)->get(route('reports.index', ['scope' => 'camera']));
+
+        $res->assertOk()
+            ->assertViewHas('incidents', fn ($incidents) => $incidents->count() === 1 && $incidents->first()->unit_id === $unitCam->id)
+            ->assertViewHas('unitsSummary', function ($units) use ($unitCam, $unitDvr) {
+                $rowCam = $units->firstWhere('unit.id', $unitCam->id);
+                $rowDvr = $units->firstWhere('unit.id', $unitDvr->id);
+
+                return $rowCam !== null
+                    && $rowCam['uptime_percent'] === 50.0
+                    && $rowDvr !== null
+                    && $rowDvr['uptime_percent'] === 0.0;
+            });
+    }
 }

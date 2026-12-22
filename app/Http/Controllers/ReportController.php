@@ -75,6 +75,7 @@ class ReportController extends Controller
             CameraDowntime::query()->delete();
             CameraMonitorRun::query()->delete();
             Camera::query()->update([
+                'is_online' => false,
                 'last_checked_at' => null,
                 'latency_ms' => null,
             ]);

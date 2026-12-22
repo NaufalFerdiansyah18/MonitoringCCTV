@@ -177,6 +177,7 @@
         flex-shrink: 0;
     }
     .rep-uptime-fill {
+        display: block;
         height: 100%;
         border-radius: 999px;
     }
@@ -370,7 +371,11 @@
                 {{ $overallPct !== null ? number_format($overallPct, 2).'%' : 'Belum Ada Data' }}
             </div>
             <div class="rep-stat-sub">
-                Saat ini: <strong>{{ $summary['online_now'] }}</strong> hidup, <strong>{{ $summary['offline_now'] }}</strong> mati (dari {{ $summary['total_cameras'] }} kamera)
+                Saat ini: <strong>{{ $summary['online_now'] }}</strong> hidup, <strong>{{ $summary['offline_now'] }}</strong> mati
+                @if (($summary['unchecked_now'] ?? 0) > 0)
+                    , <strong>{{ $summary['unchecked_now'] }}</strong> belum dicek
+                @endif
+                (dari {{ $summary['total_cameras'] }} kamera)
             </div>
         </div>
 
@@ -453,7 +458,10 @@
                                 @if ($row['offline_now'] > 0)
                                     <span class="badge rep-badge-bad">{{ $row['offline_now'] }} Mati</span>
                                 @endif
-                                @if ($row['online_now'] === 0 && $row['offline_now'] === 0)
+                                @if (($row['unchecked_now'] ?? 0) > 0)
+                                    <span class="badge rep-badge-muted">{{ $row['unchecked_now'] }} Belum dicek</span>
+                                @endif
+                                @if ($row['online_now'] === 0 && $row['offline_now'] === 0 && ($row['unchecked_now'] ?? 0) === 0)
                                     <span class="badge rep-badge-muted">0 Kamera</span>
                                 @endif
                             </td>
@@ -505,7 +513,14 @@
     <div class="rep-section-head">
         <div>
             <div class="rep-section-title">2. Riwayat Kejadian Offline &rarr; Online (Kronologi Gangguan)</div>
-            <div class="rep-section-desc">Setiap kamera mati tercatat jam mulainya dan otomatis berhenti saat kamera kembali hidup.</div>
+            <div class="rep-section-desc">
+                Setiap kamera mati tercatat jam mulainya dan otomatis berhenti saat kamera kembali hidup.
+                @if ($filters['scope'] === 'camera')
+                    <strong>Menampilkan khusus: Kamera / Channel Mati</strong> (persentase Uptime unit di atas tetap menghitung semua gangguan).
+                @elseif ($filters['scope'] === 'dvr')
+                    <strong>Menampilkan khusus: Gangguan DVR / Internet</strong> (persentase Uptime unit di atas tetap menghitung semua gangguan).
+                @endif
+            </div>
         </div>
         <span class="rep-section-count">{{ $incidents->count() }} Kejadian</span>
     </div>
